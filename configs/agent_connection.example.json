@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "default": {
+    "mode": "subscription",
+    "acceptProviderCosts": false
+  },
+  "confirmedUserPreference": {
+    "mode": "subscription",
+    "acceptProviderCosts": false,
+    "codexHome": "",
+    "confirmedOn": "",
+    "authorization": "",
+    "scope": "local-user-only"
+  }
+}

@@ -1,0 +1,12 @@
+[workspace]
+members = ["src-tauri", "crates/research-core", "crates/research-agent", "crates/research-cli"]
+resolver = "2"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true
+opt-level = "s"
+lto = "thin"
+codegen-units = 8

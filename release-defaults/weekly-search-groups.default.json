@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "groups": [
+    {
+      "id": "research-methods",
+      "label": "研究设计与方法",
+      "terms": ["research methodology", "study design", "measurement validity"],
+      "ranking_weight": 0.4,
+      "minimum_queries": { "OpenAlex": 1, "Crossref": 1 },
+      "candidate_budget": 20,
+      "deferred": false
+    },
+    {
+      "id": "evidence-quality",
+      "label": "证据质量与验证",
+      "terms": ["research reproducibility", "robustness analysis", "external validation"],
+      "ranking_weight": 0.35,
+      "minimum_queries": { "OpenAlex": 1, "Crossref": 1 },
+      "candidate_budget": 20,
+      "deferred": false
+    },
+    {
+      "id": "research-synthesis",
+      "label": "证据综合与研究缺口",
+      "terms": ["systematic review methodology", "evidence synthesis", "research gaps"],
+      "ranking_weight": 0.25,
+      "minimum_queries": { "OpenAlex": 1, "Crossref": 1 },
+      "candidate_budget": 20,
+      "deferred": false
+    }
+  ]
+}

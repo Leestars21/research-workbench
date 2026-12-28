@@ -1,0 +1,7 @@
+.summary-provenance { margin: 8px 0 14px; color: var(--muted); }
+.summary-provenance > summary { cursor: pointer; padding: 5px 0; }
+.summary-provenance > pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-sm); line-height: 1.6; }
+.summary-reading-warning { color: var(--warning); background: var(--warning-soft); padding: 9px 12px; border-radius: var(--radius-sm); line-height: 1.6; }
+.note-grid.reading-only { grid-template-columns: minmax(0, 1fr); }
+.note-grid.reading-only > article { padding: 18px 24px; width: 100%; max-width: 960px; margin: 0 auto; }
+@media (max-width: 760px) { .note-grid.reading-only > article { padding: 14px; } }

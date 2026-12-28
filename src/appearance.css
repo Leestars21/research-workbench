@@ -1,0 +1,421 @@
+/*
+ * Shared comfort layer, loaded after every other stylesheet.
+ * It only uses the design tokens, so the three appearance presets stay coherent:
+ * quieter chrome, one control language, and reading text as the visual focus.
+ */
+
+.workspace-location { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 2px 12px; border-bottom: 1px solid var(--border); background: var(--panel); flex-shrink: 0; }
+.workspace-location > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.navigation-history-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.navigation-history-actions button { width: 28px; min-width: 28px; height: 26px; padding: 0; font-size: 20px; }
+.navigation-settings-list { padding: 0; margin: 12px 0; list-style: none; max-width: 640px; }
+.navigation-settings-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.navigation-settings-list .checkbox-label { margin: 0; }
+
+/* Mixed Chinese / Latin / digits: steady numerals and readable code. */
+:root {
+  --font-mono: "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+code,
+pre {
+  font-family: var(--font-mono);
+}
+pre {
+  font-size: var(--text-xs);
+}
+:not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--active);
+}
+
+/* Controls: one border weight, one focus ring, one hover response. */
+button {
+  border-color: var(--control-border);
+}
+input,
+select,
+textarea {
+  border-color: var(--control-border);
+  transition: border-color 100ms;
+}
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: var(--focus);
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--control-border);
+}
+
+/* Header: a quiet strip; the mode group is the only framed element. */
+.workbench > .app-header {
+  background: var(--panel);
+}
+.header-actions button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.header-actions button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--active);
+  color: var(--text);
+}
+.header-actions kbd {
+  color: var(--subtle);
+}
+.layout-switch {
+  background: var(--active);
+  border-color: transparent;
+}
+.layout-switch button {
+  color: var(--muted);
+}
+.layout-switch button.active,
+.layout-switch button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px #0000001a;
+}
+
+/* Tabs: the active document reads as part of the page below it. */
+.tabbar {
+  background: var(--panel);
+}
+.tabbar > div {
+  border-right-color: transparent;
+}
+.tabbar > div.active::after {
+  left: 0;
+  right: 0;
+}
+
+/* Reader chrome: frameless buttons, so the PDF page is the only strong shape. */
+.reader-workflow-actions > button,
+.reader.reader-mature .reader-toolbar button,
+.reader-workflow-actions .reading-menu > summary,
+.reader-toolbar .reading-menu > summary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.reader-workflow-actions > button:hover:not(:disabled),
+.reader.reader-mature .reader-toolbar button:hover:not(:disabled),
+.reader-workflow-actions .reading-menu > summary:hover,
+.reader-toolbar .reading-menu > summary:hover,
+.reader-workflow-actions .reading-menu[open] > summary,
+.reader-toolbar .reading-menu[open] > summary {
+  border-color: transparent;
+  background: var(--active);
+  color: var(--text);
+}
+.reader-workflow-actions > button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.workbench .reader-workflow-actions {
+  border-bottom: 1px solid var(--border);
+}
+.reader.reader-mature .reader-toolbar {
+  border-bottom: 1px solid var(--border);
+}
+.reader .reader-page-controls input {
+  background: transparent;
+  text-align: center;
+}
+.reader.reader-mature .reader-toolbar .reader-index[data-tone="ok"] {
+  color: var(--subtle);
+  background: transparent;
+}
+/* Application themes do not recolour PDF pages, scientific images or formula pixels. */
+.reader-mature .pdfViewer .page {
+  filter: var(--page-filter);
+  box-shadow: 0 1px 4px #00000022;
+}
+
+/* Agent: compact head, question / answer rhythm, fixed composer. */
+.workbench .agent-panel {
+  padding: var(--space-3);
+}
+.agent-panel .message {
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+}
+.agent-panel .message.user {
+  margin: 4px 0 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--question);
+}
+.agent-panel .message.user .message-body {
+  font-weight: 500;
+}
+.agent-panel .message-heading {
+  margin-bottom: 2px;
+}
+.agent-panel .message-heading small {
+  font-weight: 500;
+  color: var(--subtle);
+}
+.agent-panel .message-body {
+  font-size: var(--text-reading);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.agent-panel .message-body :is(h1, h2, h3, h4) {
+  margin: 14px 0 6px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.agent-panel .message-body :is(ul, ol) {
+  margin: 6px 0 10px;
+  padding-left: 1.4em;
+}
+.agent-panel .message-body li {
+  margin: 3px 0;
+}
+.agent-panel .message-body li > p {
+  margin: 0;
+}
+.agent-panel .message table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: inherit;
+  border-collapse: collapse;
+}
+.agent-panel .message :is(th, td) {
+  padding: 5px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.agent-panel .message th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.agent-panel .answer-actions {
+  margin: 6px 0 2px -7px;
+}
+.agent-panel .message.assistant > details > summary,
+.agent-panel .message.assistant .answer-evidence > summary {
+  color: var(--muted);
+}
+.agent-composer > textarea {
+  border-radius: var(--radius-lg);
+  padding: 9px 11px;
+  resize: none;
+}
+.agent-composer-actions > button {
+  min-height: 30px;
+  padding: 4px 12px;
+}
+.jump-latest {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Notes: human writing is the editable surface; managed AI records sit back. */
+.managed-session-note {
+  padding: 14px 18px;
+}
+.managed-note-head {
+  top: -14px;
+}
+
+/* Popovers and floating panels share one elevation. */
+.agent-configuration-popover,
+.reading-menu-panel,
+.help-tip-popover,
+.reading-history-list,
+.reading-turn-list,
+.reading-session-options {
+  border-color: var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+/* Status bar: present but silent. */
+.workbench > footer {
+  background: var(--panel);
+  color: var(--subtle);
+}
+
+/* Composer: sending is the one primary action of the panel. */
+.agent-composer-actions > .btn-primary:disabled {
+  background: var(--active);
+  border-color: transparent;
+  color: var(--subtle);
+  opacity: 1;
+}
+
+/* Settings navigation: a plain list; only the current page is marked. */
+.settings-layout > nav button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.settings-layout > nav button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--text);
+}
+.settings-layout > nav [aria-current="page"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Managed note toolbar and summary box: lighter frames beside the editor. */
+.managed-note-actions button {
+  border-color: transparent;
+  background: var(--hover);
+}
+.managed-note-human textarea {
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+}
+
+/* The index chip keeps a fixed size (no toolbar jump) that follows the interface font size. */
+/* .workbench prefix: the reader stylesheet is loaded lazily, after this file. */
+.workbench .reader.reader-mature .reader-toolbar .reader-index {
+  flex-basis: calc(5em + 30px);
+  width: calc(5em + 30px);
+  min-width: calc(5em + 30px);
+  max-width: calc(5em + 30px);
+  height: auto;
+  min-height: 24px;
+}
+.reader.reader-mature .reader-toolbar .reader-index[data-tone="ok"] {
+  border-color: transparent;
+}
+
+/* Narrow Agent pane: the icon alone names the pane, so session actions and "latest" never collide. */
+@container (max-width: 380px) {
+  .agent-session-head .agent-heading-label {
+    display: none;
+  }
+}
+
+/* Settings: choices do not need the full page width. */
+.settings-content label > select {
+  max-width: 420px;
+}
+
+/* Shared density follows semantic spacing while documents retain their reading rhythm. */
+.workbench :is(.section, .library-table-workspace, .task-center, .skills-workspace, .discovery-role-workspace) {
+  padding: var(--space-4) var(--space-5);
+}
+.workbench :is(.toolbar, .library-table-toolbar, .task-center-heading, .projects-heading) { gap: var(--space-2); min-width: 0; flex-wrap: wrap; }
+.workbench .library-table td { height: auto; padding-block: var(--row-padding-y); }
+.workbench .library-table th { height: calc(var(--control-height) + 4px); }
+.workbench .library-table-workspace { padding: var(--space-4); gap: var(--space-3); }
+.library-table-heading { flex-wrap: wrap; }
+.library-table-heading > div { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.library-table-heading h2 { margin: 0; font-size: var(--text-page-title); }
+.library-table { font-size: var(--text-list); }
+.library-table-title { min-height: 0; line-height: 1.6; }
+.library-table td[data-column="year"] { font-variant-numeric: tabular-nums; }
+.library-table tr.selected td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.library-table tr:focus-within td { box-shadow: inset 0 2px var(--focus), inset 0 -2px var(--focus); }
+.library-table tr:focus-within td:first-child { box-shadow: inset 2px 0 var(--focus), inset 0 2px var(--focus), inset 0 -2px var(--focus); }
+.library-table-title:focus-visible { outline-offset: 2px; }
+.workbench :is(.library-table-toolbar, .library-table-pagination, .reader-workflow-actions, .reader-toolbar, .agent-panel) :is(button, input, select, summary) { font-size: var(--text-control); }
+.workbench :is(.reader-status, .reader-load-error, .reader-index, .reader-source-details, .agent-send-issue, .agent-panel .message-heading small) { font-size: var(--text-control); }
+.workbench .agent-panel .message-body { font-size: var(--text-reading); }
+.agent-panel .message-body pre { max-width: 100%; overflow-x: auto; white-space: pre; font-size: inherit; }
+.agent-panel .message-body .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.workbench :is(.projects-records li, .task-summary-list > li, .skills-workspace .skill-inventory > li) { padding-block: var(--row-padding-y); }
+.workbench :is(.matrix-table, .graph-relations) :is(td, th) { padding-block: var(--row-padding-y); }
+.workbench :is(.agent-configuration-popover, .agent-tool-popover, .reading-history-list, .reading-turn-list, .reading-session-options) { background: var(--sheet); box-shadow: var(--shadow-pop); }
+.workbench :is(.activity-bar, .library-sidebar, .context-sidebar) { background: var(--sidebar); }
+.workbench :is(.tab-title, .task-summary-title, .library-table-title) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-dialog { background: var(--sheet); box-shadow: var(--shadow-dialog); }
+.workbench .activity-task-badge.running { background: var(--primary); color: var(--on-primary); }
+.workbench button, .workbench input, .workbench select, .workbench textarea { transition-duration: var(--motion-duration); }
+::selection { background: var(--selection); color: var(--text); }
+
+/* Effects are opt-in; no blur or continuous animation is added to the default surface. */
+:root[data-translucency="true"] .workbench :is(.activity-bar, .library-sidebar, .context-sidebar) {
+  background: color-mix(in srgb, var(--sidebar) 94%, transparent);
+  backdrop-filter: blur(5px);
+}
+:root:is([data-motion="off"], [data-reduced-motion="true"]) *,
+:root:is([data-motion="off"], [data-reduced-motion="true"]) *::before,
+:root:is([data-motion="off"], [data-reduced-motion="true"]) *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Appearance settings preview actual navigation, rows, controls and Agent message styles. */
+.appearance-settings-panel { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; container-type: inline-size; }
+.appearance-settings-panel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.appearance-settings-panel legend { padding: 0 0 var(--space-2); font-weight: 600; }
+.appearance-mode-options, .appearance-color-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.settings-content .appearance-mode-option { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; padding: 7px 10px; border-radius: var(--radius); background: var(--panel); cursor: pointer; }
+.appearance-mode-option[data-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.appearance-mode-option:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.appearance-color-options button[aria-pressed="true"] { border-color: var(--focus); background: var(--accent-soft); color: var(--accent-text); }
+.appearance-color-swatch > span { width: 15px; height: 15px; border-radius: 50%; flex-shrink: 0; }
+.appearance-color-inputs, .appearance-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); max-width: 520px; }
+.settings-content .appearance-color-inputs > label, .settings-content .appearance-form-grid > label { margin: 10px 0 0; min-width: 0; }
+.appearance-color-inputs input[type="color"] { width: 100%; padding: 3px; min-height: var(--control-height); }
+.appearance-color-inputs input { width: 100%; }
+.appearance-color-error { color: var(--danger); margin: 5px 0 0; }
+.appearance-effects { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.settings-content .appearance-effects > label { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 8px 0 0; }
+.appearance-live-preview { border-radius: var(--radius-lg); background: var(--panel); padding: var(--space-3); min-width: 0; }
+.appearance-preview-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: var(--space-2); }
+.appearance-preview-heading small { color: var(--muted); }
+.appearance-preview-workspace { display: grid; grid-template-columns: 105px minmax(0, 1fr); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
+.appearance-preview-navigation { display: flex; flex-direction: column; gap: 4px; padding: var(--space-2); background: var(--sidebar); border-right: 1px solid var(--border); }
+.appearance-preview-navigation > span { padding: 6px; border-radius: var(--radius-sm); }
+.appearance-preview-navigation > [aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+.appearance-preview-content { min-width: 0; padding: var(--space-3); background: var(--surface); }
+.appearance-preview-content table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.appearance-preview-content :is(th, td) { text-align: left; padding: var(--row-padding-y) 6px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appearance-preview-content :is(th, td):last-child { width: 6em; }
+.appearance-preview-content th { background: var(--panel); color: var(--muted); }
+.appearance-preview-content tr[aria-selected="true"] { background: var(--accent-soft); }
+.appearance-preview-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-2) 0; }
+.appearance-preview-agent.agent-panel { padding: 0; width: auto; background: var(--surface); }
+.appearance-preview-agent.agent-panel .message { margin-bottom: 6px; padding-block: 6px; }
+.appearance-preview-agent.agent-panel .message.user { padding: 7px 9px; }
+.appearance-preview-agent.agent-panel .message.assistant { border: 0; border-radius: 0; }
+.appearance-preview-agent details { font-size: var(--text-xs); color: var(--muted); }
+.appearance-preview-command { background: var(--sheet); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; margin-top: var(--space-2); }
+.appearance-preview-command > [role="option"] { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px; border-radius: var(--radius-sm); }
+.appearance-preview-command [aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.appearance-preview-command span { font-size: var(--text-xs); }
+.settings-content .appearance-preview-input { margin: 10px 0; }
+.appearance-preview-status { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--text-xs); }
+.appearance-preview-status > span { padding: 2px 6px; border-radius: var(--radius-sm); }
+.appearance-status-success { background: var(--success-soft); color: var(--success); }
+.appearance-status-warning { background: var(--warning-soft); color: var(--warning); }
+.appearance-status-danger { background: var(--danger-soft); color: var(--danger); }
+@media (max-width: 900px) {
+  .workbench :is(.section, .library-table-workspace, .task-center, .skills-workspace, .discovery-role-workspace) { padding: var(--space-3); }
+}
+@container (max-width: 450px) {
+  .appearance-preview-workspace { grid-template-columns: minmax(0, 1fr); }
+  .appearance-preview-navigation { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); }
+  .appearance-color-inputs, .appearance-form-grid { grid-template-columns: minmax(0, 1fr); }
+}

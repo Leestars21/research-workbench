@@ -1,0 +1,18 @@
+[package]
+name = "research-cli"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../LICENSE"
+
+[[bin]]
+name = "research-workbench-cli"
+path = "src/main.rs"
+
+[dependencies]
+chrono = "0.4"
+research-core = { path = "../research-core" }
+serde_json = "1"
+dirs = "6"
+
+[dev-dependencies]
+tempfile = "3"

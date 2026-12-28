@@ -1,0 +1,21 @@
+.directories-title { display: flex; align-items: center; gap: 8px; }
+.directories-title h3 { margin: 0; }
+.directories-app { display: grid; gap: 6px; margin: 12px 0; overflow-wrap: anywhere; }
+.directories-paths { padding: 0; list-style: none; margin: 12px 0; }
+.directories-paths li { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.directories-paths li > div:first-child { min-width: 0; flex: 1; }
+.directories-paths p { margin: 5px 0 0; overflow-wrap: anywhere; }
+.directories-paths .toolbar { flex-shrink: 0; }
+.directories-migration { margin-top: 18px; }
+.directories-migration > summary { cursor: pointer; padding: 8px 0; }
+.directories-preview { margin-top: 10px; overflow-wrap: anywhere; }
+@media (max-width: 880px) { .directories-paths li { flex-wrap: wrap; } }
+
+.output-directory { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.output-directory .source-line { overflow-wrap: anywhere; margin: 6px 0; }
+.directory-intro { margin: 0 0 12px; }
+.execution-directory { padding: 12px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.execution-directory .settings-field { margin: 4px 0 8px; }
+.execution-directory .source-line { margin: 6px 0; overflow-wrap: anywhere; }
+.execution-directory h3 { margin: 0 0 8px; }
+.execution-directory .toolbar { flex-wrap: wrap; }

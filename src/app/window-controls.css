@@ -1,0 +1,27 @@
+.window-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  align-items: stretch;
+  gap: 0;
+  margin-left: 4px;
+  user-select: none;
+}
+.window-controls .window-control {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.window-controls .window-control:hover { background: #ffffff1c; }
+.window-controls .window-control:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.window-controls .window-control-close:hover { background: #c42b1c; color: white; }
+.window-controls .window-control svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1; }
+.window-controls .window-control:disabled { opacity: .5; }

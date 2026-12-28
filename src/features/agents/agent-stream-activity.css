@@ -1,0 +1,50 @@
+.agent-stream-activity { margin: 8px 0 12px; color: var(--muted); font-size: var(--text-sm); min-width: 0; }
+.agent-stream-current { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
+.agent-stream-current > span:not(.agent-stream-dot) { color: var(--text); }
+.agent-stream-current small { color: var(--muted); white-space: nowrap; font-size: var(--text-xs); }
+.agent-stream-dot { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--accent); }
+.agent-stream-wait { margin: 7px 0; color: var(--muted); overflow-wrap: anywhere; }
+.agent-stream-history { margin-top: 7px; }
+.agent-panel .agent-stream-history,
+.agent-panel .agent-stream-history > summary { font-size: var(--text-sm); }
+.agent-stream-history > summary { cursor: pointer; }
+.agent-stream-history ol { display: grid; gap: 4px; padding-left: 20px; margin: 7px 0; }
+.agent-stream-history li { padding-left: 2px; overflow-wrap: anywhere; }
+.agent-stream-history li small { margin-left: 8px; color: var(--muted); }
+.agent-stream-summary { margin-top: 7px; }
+.agent-stream-summary > summary { cursor: pointer; }
+.agent-stream-summary > div { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; margin-top: 6px; padding: 8px; background: var(--surface); border-radius: var(--radius-sm); }
+.agent-stream-empty { margin: 9px 0 12px; color: var(--muted); }
+.agent-stream-empty p { margin: 0 0 4px; color: var(--text); }
+.agent-stream-latest { margin: 5px 0; overflow-wrap: anywhere; }
+.agent-stream-error { color: var(--danger); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 180px; overflow-y: auto; line-height: 1.6; }
+.agent-stream-history { max-width: 100%; }
+.agent-stream-history > ol { max-height: 280px; overflow: auto; }
+.agent-stream-history li > div { display: flex; flex-wrap: wrap; gap: 4px 9px; }
+.agent-stream-history li p { margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-stream-configuration { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 8px 0; }
+.agent-stream-configuration dt { color: var(--muted); }
+.agent-stream-configuration dd { margin: 0; overflow-wrap: anywhere; }
+.agent-stream-usage { margin: 7px 0; }
+.agent-stream-diagnostics { margin: 8px 0; }
+.agent-stream-diagnostics > summary { cursor: pointer; }
+.agent-stream-diagnostics > pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-xs); line-height: 1.5; padding: 8px; background: var(--surface); }
+.agent-execution-panel { min-width: 0; }
+.agent-execution-panel > h4 { margin: 8px 0 4px; font-size: var(--text-sm); }
+.agent-execution-save { margin: 5px 0; color: var(--text); font-size: var(--text-sm); }
+.agent-execution-save[data-status="pending"], .agent-execution-save[data-status="unavailable"] { color: var(--danger); }
+.agent-execution-details { min-width: 0; }
+.agent-stream-history .agent-execution-stages { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; max-height: none; }
+.agent-execution-stages li { display: flex; gap: 5px; align-items: baseline; padding: 0; }
+.agent-execution-stages li > span:first-child { color: var(--text); }
+.agent-execution-stages li[data-status="failed"] > span:last-of-type, .agent-execution-stages li[data-status="partial"] > span:last-of-type { color: var(--danger); }
+.agent-execution-identities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px 16px; }
+.agent-execution-identities strong { color: var(--text); font-size: var(--text-sm); }
+.agent-execution-identities .agent-stream-configuration { margin: 5px 0; }
+.agent-context-meter { margin-top: 9px; min-width: 0; }
+.agent-context-meter-table { max-width: 100%; overflow-x: auto; }
+.agent-context-meter table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.agent-context-meter caption { text-align: left; color: var(--text); font-weight: 600; padding-bottom: 5px; }
+.agent-context-meter th, .agent-context-meter td { padding: 4px 8px 4px 0; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.agent-context-meter th { color: var(--text); font-weight: 500; }
+.agent-context-meter p { margin: 6px 0; overflow-wrap: anywhere; }

@@ -1,0 +1,13 @@
+{
+  "identifier": "note-readers",
+  "description": "Local note reading and editing windows",
+  "windows": ["note-reader-*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "core:window:allow-set-focus",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-size"
+  ]
+}

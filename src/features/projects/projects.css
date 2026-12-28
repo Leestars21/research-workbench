@@ -1,0 +1,41 @@
+.projects-view { max-width: 1120px; width: 100%; min-width: 0; margin: 0 auto; }
+.projects-heading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.projects-heading h2,.projects-heading h3 { margin: 0; overflow-wrap: anywhere; }
+.projects-heading > .toolbar { margin-left: auto; }
+.projects-switcher { display: flex; align-items: center; gap: 12px; margin: 18px 0; }
+.projects-switcher select { min-width: 0; max-width: 100%; flex: 1; }
+.project-config-review { margin: 12px 0; }
+.project-config-review > summary { cursor: pointer; color: var(--muted); }
+.projects-description,.projects-goal p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.projects-group { padding: 18px 0; border-top: 1px solid var(--border); margin-top: 18px; }
+.projects-records { list-style: none; padding: 0; margin: 10px 0; }
+.projects-records li { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-width: 0; }
+.projects-records li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.projects-records .projects-record-link { text-align: left; white-space: normal; background: transparent; }
+.projects-form { display: grid; gap: 14px; }
+.projects-form label { display: grid; gap: 6px; }
+.projects-form textarea { min-height: 90px; resize: vertical; }
+.projects-empty { padding: 28px 0; }
+.project-knowledge-panel { display: grid; gap: 12px; min-width: 0; }
+.project-knowledge-panel label { display: grid; gap: 6px; }
+.project-knowledge-panel fieldset label { display: flex; gap: 8px; align-items: start; margin: 8px 0; }
+.project-knowledge-panel textarea,.project-knowledge-panel select { max-width: 100%; min-width: 0; }
+.project-knowledge-panel pre,.project-evidence-quote { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.project-source-list li > details { width: 100%; min-width: 0; }
+.project-context-sources article { padding: 12px 0; border-top: 1px solid var(--border); }
+.project-context-sources article[data-revealed] { outline: 2px solid var(--accent); outline-offset: 4px; }
+.project-import-review,.project-file-view { margin: 14px 0; min-width: 0; }
+.project-file-view pre { max-height: 440px; overflow: auto; }
+.project-file-evidence pre { max-height: 55vh; overflow: auto; font-size: var(--text-sm); line-height: 1.6; }
+.project-file-evidence p { overflow-wrap: anywhere; }
+.project-import-review > label { display: flex; align-items: start; gap: 8px; }
+.projects-view [hidden] { display: none !important; }
+.projects-view > [role="tablist"] { margin: 18px 0; }
+.project-overview { padding: 18px 0; }
+.project-overview .projects-goal { margin: 20px 0; }
+.project-record-counts { color: var(--muted); }
+.project-next-actions { display: flex; gap: 8px; align-items: center; }
+.project-materials,.project-query { display: grid; gap: 14px; }
+.projects-group h3,.project-materials h3,.project-query h3 { font-size: 1rem; font-weight: 500; }
+.project-query .projects-heading > :last-child { margin-left: auto; }
+@media (max-width: 880px) { .projects-heading > .toolbar { margin-left: 0; } .projects-records li { align-items: start; } }

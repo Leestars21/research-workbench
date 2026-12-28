@@ -1,0 +1,11 @@
+.context-analysis-panel { border-block-start: 1px solid var(--border); margin-block: .8rem; padding-block-start: .7rem; min-width: 0; }
+.context-analysis-panel summary { cursor: pointer; font-weight: 600; }
+.context-analysis-content > h3 { margin:0 0 .6rem; font-size:var(--text-md); font-weight:500; }
+.context-analysis-panel .toolbar { flex-wrap: wrap; gap: .4rem; margin-block: .6rem; }
+.context-analysis-panel p, .context-analysis-panel li, .context-analysis-panel button { overflow-wrap: anywhere; }
+.context-analysis-panel article { margin-block: .7rem; padding: .6rem; border: 1px solid var(--border); border-radius: .3rem; }
+.context-analysis-quote { white-space: pre-wrap; max-height: 16rem; overflow-y: auto; }
+.context-analysis-steps { padding-inline-start: 1.5rem; }
+.context-analysis-steps > li { margin-block: .8rem; }
+.context-analysis-steps > li > span { display: inline-block; margin-inline-start: .6rem; }
+.context-analysis-panel .markdown { min-width: 0; }

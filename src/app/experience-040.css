@@ -1,0 +1,37 @@
+/* The composer replaced the connection disclosure; keep shared Agent chrome loaded. */
+@import "../features/agents/agent-shell.css";
+
+.workbench .agent-session-head { gap: 3px 6px; padding-bottom: 6px; }
+.workbench .agent-session-head .agent-heading h3 { font-size: var(--text-sm); font-weight: 500; color: var(--text); }
+.workbench .agent-session-head .reading-session-heading { gap: 6px; }
+.workbench .agent-panel .message.assistant { border: 0; border-radius: 0; background: transparent; padding: 8px 0; margin: 0 0 16px; }
+.workbench .agent-panel .message[data-status="failed"] { border-left: 2px solid var(--danger); padding-left: 10px; }
+.workbench .agent-panel .message:is([data-status="cancelled"], [data-status="interrupted"]) { border-left: 2px solid var(--warning); padding-left: 10px; }
+@container (max-width: 360px) {
+  .workbench .agent-session-head .reading-session-actions { flex-wrap: wrap; gap: 2px; }
+}
+
+.agent-composer .command-composer > textarea { min-height: 64px; max-height: 180px; font-size: var(--text-reading); line-height: 1.6; }
+.agent-composer-tools > .agent-directory-trigger { min-width: 0; max-width: 75%; padding: 3px 5px; border-color: transparent; background: transparent; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.agent-composer-actions > .agent-model-trigger { flex: 1 1 150px; min-width: 0; max-width: 100%; text-align: right; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.agent-composer-actions > .agent-model-trigger { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px; }
+.agent-model-trigger .agent-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.agent-command-draft { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-control); color: var(--muted); }
+.agent-command-draft > .agent-composer-menu { min-width: 0; flex: 1; }
+.agent-command-draft .agent-tool-popover p { overflow-wrap: anywhere; white-space: normal; }
+.agent-command-draft > button { padding: 2px 5px; font-size: inherit; }
+.agent-command-configuration { display: grid; gap: 12px; min-width: 0; }
+.agent-command-configuration label { display: grid; gap: 6px; }
+.agent-command-configuration input, .agent-command-configuration select { min-width: 0; max-width: 100%; }
+.agent-command-configuration p, .agent-command-receipt p { overflow-wrap: anywhere; }
+.agent-selected-model { margin: 0; font-size: var(--text-control); }
+.agent-selected-model > span { display: block; overflow-wrap: anywhere; }
+.agent-command-help { display: grid; gap: 12px; max-height: 58vh; overflow: auto; }
+.agent-command-help > div { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.agent-command-help p { margin: 5px 0; }
+.agent-command-help small { color: var(--muted); }
+.workspace-appearance-layout { display: grid; gap: 12px; margin-block: 16px; }
+.workspace-appearance-layout > .layout-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.workspace-appearance-layout label { display: grid; gap: 5px; min-width: 0; }
+.workspace-appearance-layout label.layout-checkbox { display: flex; align-items: center; }
+@media (max-height: 680px) { .agent-composer .command-composer > textarea { min-height: 56px; max-height: 120px; } }

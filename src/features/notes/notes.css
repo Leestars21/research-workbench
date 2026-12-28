@@ -1,0 +1,119 @@
+.note-draft-status {
+  padding: 7px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  border-bottom: 1px solid var(--border);
+}
+.note-draft-status span {
+  flex: 1;
+}
+.note-grid article {
+  overflow-wrap: anywhere;
+}
+.note-grid article .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+.note-grid article table {
+  display: block;
+  overflow: auto;
+}
+/* An image of a Zotero note that could not be read: the reason is part of the text. */
+.muted.note-image-missing {
+  color: var(--warning);
+}
+/* Rendered Markdown outside the editor preview: Zotero notes, summaries, note bodies. */
+.note-markdown {
+  min-width: 0;
+  max-width: 920px;
+  font-size: var(--text-base);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.note-markdown > :first-child {
+  margin-top: 0;
+}
+.note-markdown > :last-child {
+  margin-bottom: 0;
+}
+.note-markdown h1,
+.note-markdown h2,
+.note-markdown h3,
+.note-markdown h4,
+.note-markdown h5,
+.note-markdown h6 {
+  margin: 14px 0 6px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.note-markdown h1 {
+  font-size: var(--text-title);
+}
+.note-markdown h2 {
+  font-size: var(--text-md);
+}
+.note-markdown h3 {
+  font-size: var(--text-base);
+}
+.note-markdown h4,
+.note-markdown h5,
+.note-markdown h6 {
+  font-size: var(--text-sm);
+}
+.note-markdown p {
+  margin: 6px 0 10px;
+}
+.note-markdown ul,
+.note-markdown ol {
+  margin: 6px 0 10px;
+  padding-left: 22px;
+}
+.note-markdown li > p {
+  margin: 2px 0;
+}
+.note-markdown img {
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.note-markdown table {
+  display: block;
+  font-size: inherit;
+  width: max-content;
+  max-width: 100%;
+  margin: 8px 0 12px;
+  overflow-x: auto;
+}
+/* The page scrolls, not the table: a pinned header row would cover the rows below it. */
+.note-markdown th {
+  position: static;
+}
+.note-markdown td {
+  min-width: 60px;
+}
+.note-markdown .katex-display {
+  margin: 10px 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.note-markdown pre {
+  max-height: 420px;
+}
+@media (max-width: 1000px) {
+  .note-grid.with-preview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(180px, 1fr) minmax(160px, 1fr);
+  }
+  .note-grid.with-preview article {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "high": [
+    "Nature",
+    "Science",
+    "Proceedings of the National Academy of Sciences",
+    "Nature Communications",
+    "Science Advances"
+  ],
+  "medium": [
+    "PLOS ONE",
+    "Scientific Reports",
+    "Royal Society Open Science",
+    "Research"
+  ],
+  "additional": [
+    "Scientific Data",
+    "Patterns",
+    "IEEE Access",
+    "Journal of the Royal Society Interface"
+  ],
+  "selection_policy": { "minimum_core_included_a": 1 },
+  "expanded_pool": ["eLife", "PeerJ", "Proceedings of the Royal Society A"],
+  "usage_note": "这些名称是可编辑的跨学科阅读优先级示例。high、medium、additional 表示本配置的阅读偏好，不声明排名、分区或影响因子；优先保留与研究问题相关且证据充分的文献。"
+}

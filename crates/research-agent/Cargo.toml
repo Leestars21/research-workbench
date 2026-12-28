@@ -1,0 +1,36 @@
+[package]
+name = "research-agent"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../LICENSE"
+
+[dependencies]
+serde_json = "1"
+url = "2"
+
+[features]
+test-fixtures = []
+
+[[bin]]
+name = "fixture-app-server"
+path = "tests/fixtures/app_server.rs"
+required-features = ["test-fixtures"]
+
+[[bin]]
+name = "fixture-claude-cli"
+path = "tests/fixtures/claude_cli.rs"
+required-features = ["test-fixtures"]
+
+[[bin]]
+name = "fixture-claude-endpoint"
+path = "tests/fixtures/claude_endpoint.rs"
+required-features = ["test-fixtures"]
+
+[[bin]]
+name = "fixture-connection-peer"
+path = "tests/fixtures/connection_peer.rs"
+required-features = ["test-fixtures"]
+
+[[example]]
+name = "live_agent"
+path = "examples/live_agent.rs"

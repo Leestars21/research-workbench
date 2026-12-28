@@ -1,0 +1,125 @@
+.note-reader-window,
+.note-reader-tab {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+}
+.note-reader-window {
+  height: 100vh;
+}
+.note-reader-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.note-reader-toolbar > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.note-reader-toolbar h1,
+.note-reader-toolbar h2 {
+  font-size: 1.1rem;
+  line-height: 1.5;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-reader-toolbar p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.note-reader-toolbar .toolbar {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.note-reader-message {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 22px;
+  line-height: 1.7;
+  background: var(--panel);
+}
+.note-reader-message[role="alert"] {
+  color: var(--danger);
+}
+.note-reader-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px clamp(18px, 5vw, 72px) 48px;
+}
+.note-reader-page > * {
+  max-width: 84ch;
+  margin-left: auto;
+  margin-right: auto;
+}
+.note-reader-page .note-markdown {
+  font-size: var(--text-base);
+  line-height: 1.8;
+}
+.note-reader-block {
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 18px;
+}
+.note-reader-block > summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.note-reader-block-question {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.note-reader-sources {
+  margin: 16px 0;
+  font-size: var(--text-sm);
+}
+.note-reader-sources > summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.note-reader-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.note-reader-editor > .notes {
+  height: 100%;
+}
+.note-reader-page .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+.note-reader-page img {
+  max-width: 100%;
+  height: auto;
+}
+@media (max-width: 720px) {
+  .note-reader-toolbar {
+    padding: 12px 16px;
+  }
+  .note-reader-toolbar .toolbar {
+    width: 100%;
+  }
+  .note-reader-page {
+    padding: 18px 18px 36px;
+  }
+}

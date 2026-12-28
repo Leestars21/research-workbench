@@ -1,0 +1,30 @@
+{
+  "researchFitPolicy": { "mode": "configured", "schemaVersion": 1 },
+  "schema_version": 1,
+  "updated_on": "2026-12-19",
+  "thesis_title": "围绕当前研究问题梳理文献证据、研究方法与可验证的后续工作",
+  "main_role": {
+    "id": "research-main",
+    "name": "研究问题与证据综述",
+    "analysis_focus": "优先核对研究问题、数据来源、研究设计与结论依据；比较方法的适用条件、复现信息和验证范围，记录证据缺口及可执行的后续研究问题。"
+  },
+  "primary_stage": "evidence-review",
+  "stages": [
+    { "id": "question-definition", "name": "明确研究问题", "goal": "写清对象、问题、范围和判断标准。" },
+    { "id": "evidence-review", "name": "整理文献证据", "goal": "核对原文、数据来源、研究设计和验证范围。" },
+    { "id": "research-planning", "name": "形成后续工作", "goal": "将证据缺口转为可验证的问题、方法和评价指标。" }
+  ],
+  "boundaries": [
+    "研究方向与关键词由用户按项目修改。",
+    "区分原文报告、分析推断和待核查内容。",
+    "推荐理由说明与当前问题的关系、适用条件和证据局限。",
+    "缺少数据、全文或独立验证时保留具体缺口。"
+  ],
+  "deferred_topics": ["暂缓与当前研究问题没有明确关联的主题"],
+  "classification": {
+    "weights": { "keyword": 0.25, "reading_value": 0.25, "research_fit": 0.5 },
+    "minimum_core_fit": 6
+  },
+  "reading": { "library_scopes": [], "diary_path": "", "maximum_tasks": 2 },
+  "summary": { "maximum_candidates": 6, "maximum_manual_review": 4 }
+}

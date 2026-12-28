@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 64 64" width="256" height="256"
+     role="img" aria-label="Research Workbench">
+  <!-- 奶白色文献页 -->
+  <path fill="#FFFAF5" stroke="#A94E71" stroke-width="4"
+        stroke-linejoin="round"
+        d="M16 4H48Q56 4 56 12V52Q56 60 48 60H16
+           Q8 60 8 52V12Q8 4 16 4Z"/>
+
+  <!-- 柔粉色燕尾书签 -->
+  <path fill="#F5A7BE" stroke="#A94E71" stroke-width="4"
+        stroke-linejoin="round"
+        d="M32 4H48V36L40 30L32 36Z"/>
+
+  <!-- 四角星光 -->
+  <path fill="#CE628A"
+        d="M20 13Q21 20 27 21Q21 22 20 29
+           Q19 22 13 21Q19 20 20 13Z"/>
+
+  <!-- 文献摘要 -->
+  <path fill="#A94E71"
+        d="M18 42H44A2 2 0 0 1 44 46H18
+           A2 2 0 0 1 18 42Z"/>
+  <path fill="#E68EAC"
+        d="M18 50H34A2 2 0 0 1 34 54H18
+           A2 2 0 0 1 18 50Z"/>
+</svg>
