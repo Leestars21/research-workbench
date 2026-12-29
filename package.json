@@ -7,22 +7,10 @@
   "type": "module",
   "overrides": { "image-size": "2.1.0" },
   "scripts": {
-    "clean:preview": "node scripts/clean-artifacts.mjs preview",
-    "clean": "node scripts/clean-artifacts.mjs clean --apply",
-    "clean:all": "node scripts/clean-artifacts.mjs clean --include-shared --browsers --apply",
-    "repo:check": "node scripts/check-repository.mjs",
-    "docs:check": "node scripts/check-docs.mjs",
-    "lint": "node scripts/lint.mjs",
-    "lint:setup": "node scripts/lint-setup.mjs",
-    "version:check": "node scripts/version.mjs --check",
-    "version:set": "node scripts/version.mjs --set",
-    "release:verify": "node scripts/version.mjs --verify-release",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && node scripts/clean-dist.mjs && vite build",
     "tauri": "tauri",
-    "desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Mode dev",
-    "bundle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Mode bundle",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "bundle": "tauri build --config src-tauri/bundle.conf.json --bundles nsis"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
