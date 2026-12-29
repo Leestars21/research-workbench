@@ -1,99 +1,97 @@
-# Research Workbench 0.6.0
+<p align="center">
+  <img src="src-tauri/icons/research-workbench.svg" width="76" height="76" alt="">
+</p>
 
-Research Workbench 是本地科研工作站。桌面程序、独立 CLI 和 NSIS 安装器从本仓库的公开源码构建。使用说明见 [docs/HELP_051.md](docs/HELP_051.md)，第三方许可见 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)。[English build instructions](README.en.md)。
+<h1 align="center">Research Workbench</h1>
 
-## Windows 构建依赖
+<p align="center">
+  <strong>读论文，对照代码，回到原文查证。</strong><br>
+  把论文、代码和笔记放在同一个本地项目里，点开回答中的引用，查看 PDF 原页或代码行。
+</p>
 
-- Node.js 满足锁定的 Vite 7.3.8 要求：`^20.19.0 || >=22.12.0`；使用 npm 和本仓库 `package-lock.json`。TypeScript 锁定为 5.9.3，Tauri CLI 及 Windows x64 平台包锁定为 2.12.6。
-- Rust Windows MSVC 工具链、Visual Studio C++ Build Tools 和 Windows SDK；先以 `rustc -vV` 确认真实 host。下面步骤面向 `x86_64-pc-windows-msvc`，其他架构需另行核实工具和产物。
-- 构建需要 Cargo 锁定依赖、npm 锁定依赖及 NSIS 工具和插件。`useLocalToolsDir=true` 的新 target 需要自己的打包工具；只有 registry 缓存不能证明离线打包可用。
-- 配置使用 `webviewInstallMode.type=skip`，目标机器需要已有 WebView2 Runtime。
+<p align="center">
+  <a href="README.en.md">English</a> · <a href="#下载与安装">下载与安装</a> · <a href="#第一次使用">第一次使用</a> · <a href="docs/PROJECTS.md">项目指南</a>
+</p>
 
-所有命令在仓库根目录执行。正式构建前确认独立工作目录、空间和资源预算；以下示例的 `$work` 必须替换为已核实的专用目录，不指向日用数据或旧任务目录。
+<p align="center">Windows x64 · 0.6.0 源码已公开，安装包尚未发布</p>
+
+## 从一个研究问题开始
+
+> 论文说训练集和测试集按患者划分。代码里用的是患者编号，还是每次检查的编号？
+
+**虚构示例**　假设论文写明「同一患者只出现在一个集合」，脚本却用 `visit_id` 分组。点开两处引用后，还要查一件事：同一患者的多次检查是否跨了集合？
+
+- **调研一个新方向**　在「文献发现」选择调研角色，发起调研，查看候选论文和分析结果。
+- **精读一篇论文**　在 PDF 中选中一段原文，加入笔记或发给 Agent 追问。
+- **比较多篇论文**　在文献库勾选论文，打开「科研分析 → 证据矩阵」，自定义研究对象、划分方法等字段，核对提取结果和摘录。
+- **对照论文与代码**　关联论文、导入本地代码文件夹，选定资料后一起提问。
+
+## 下载与安装
+
+**Windows x64** · 0.6.0 目前仅提供源码。可在 [GitHub Releases](https://github.com/Leestars21/research-workbench/releases) 查看后续发行版。Windows 安装包格式为 NSIS（`.exe`），源码 ZIP 不能直接安装。
+
+### 从源码启动
+
+请先准备 WebView2 Runtime、Node.js 20.19+（20.x）或 22.12 及以上版本、npm、Rust stable（MSVC x64）、Visual Studio C++ Build Tools 和 Windows SDK。
+
+从本页 **Code → Download ZIP** 下载并解压源码，或克隆仓库。在包含 `package.json` 的根目录打开 PowerShell，依次运行以下命令。首次运行通常需要联网下载 npm 和 Cargo 依赖。
+
+```powershell
+npm ci
+npm run tauri -- dev
+```
+
+这是桌面开发模式。单独运行 `npm run dev` 只启动前端服务。
+
+## 第一次使用
+
+**先读一篇论文。** 按 **Ctrl+O** 打开本地 PDF，选中一句话，点击「加入笔记」。这一步无需 Zotero 或模型密钥。
+
+**已有 Zotero 文献库？** 保持 Zotero 桌面端运行并启用本地 API。在「设置 → 文献与阅读 → Zotero 与文献库」核对地址（通常为 `http://127.0.0.1:23119`），保存并刷新分类。点击论文标题后，选择要读的附件。
+
+### 选择问答服务
+
+可以使用已连接的 Agent，也可以添加自己的 OpenAI 兼容服务。
+
+1. 打开「设置 → Agent 与模型 → API 服务 → 连接」，点击「添加自定义服务」。
+2. 填写服务地址（Base URL）、模型名称和服务所需的密钥，保存后在「模型测试」验证工具调用能力。
+3. 新建本地讨论，点击 Agent 输入区的模型按钮，在「问答后端」选择供应商和模型。发送前核对资料范围与费用。
+
+### 把论文和代码放在一起读
+
+1. **关联论文。** 在文献库勾选论文，进入「科研项目与笔记 → 新建项目」，填写研究问题，核对关联数量并保存。
+2. **导入代码。** 在项目的「资料」页点击「选择文件夹 → 查看导入预览」，检查文件清单和警告，确认导入资料副本。原文件修改后需重新导入。「项目 Agent 工作目录」只用于新任务，设置它不会导入文件。
+3. **带着问题查证。** 在「讨论」页输入问题，选择本次任务资料，点击「检索并查看资料」，再选「与 Agent 讨论已查看资料」。打开回答中的引用，对照论文页和代码行。若来源缺失或已换版，先核对版本再引用结论。
+
+## 常见问题
+
+**资料会离开电脑吗？** 工作区在本机保存数据库、笔记和导入的副本。在线调研会访问外部来源，使用远程模型时，问题和相关资料可能发送给相应服务并产生费用。处理未公开数据前，请检查文件清单、授权范围和服务条款。参见[数据保存与迁移](docs/DATA_STORAGE.md)。
+
+**证据矩阵提示「来源不足」怎么办？** 检查全文是否可检索，再回到原文核对。「来源不足」不能证明论文没有报告该项。
+
+## 开发与贡献
+
+反馈问题时请附版本、复现步骤和脱敏示例，移除密钥和私人资料。[使用帮助](docs/HELP_051.md) 标注为 0.5.4，部分界面可能与 0.6.0 有差异。
+
+<details>
+<summary>在 Windows x64 上打包安装程序</summary>
+
+准备好 npm 依赖、NSIS 工具及插件后，在仓库根目录按顺序执行。每步成功后再继续。已有同名 CLI 文件时复制会停止，请先核对版本。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$work = 'D:\rwb-build-060' # 替换为已核实、获准使用的独立目录
-if (!(Test-Path -LiteralPath $work -PathType Container)) { throw '先准备并核实独立工作目录' }
-$env:TEMP = Join-Path $work 'tmp'
-$env:TMP = $env:TEMP
-$env:CARGO_TARGET_DIR = Join-Path $work 'target'
-New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
-$env:CARGO_NET_OFFLINE = 'true'
-$env:npm_config_offline = 'true'
-```
-
-保留已核实可用的 `CARGO_HOME`，不创建空缓存替代。依赖尚未安装时，只有完整 npm 离线缓存和 Windows 可选平台包已确认后，才执行：
-
-```powershell
-npm ci --offline --ignore-scripts --no-audit --no-fund
-if ($LASTEXITCODE -ne 0) { throw 'npm 离线依赖准备失败' }
-node node_modules/esbuild/bin/esbuild --version
-if ($LASTEXITCODE -ne 0) { throw 'esbuild 平台二进制不可用；先审查并准备真实离线依赖' }
-node node_modules/@tauri-apps/cli/tauri.js build --help
-if ($LASTEXITCODE -ne 0) { throw '本地 Tauri CLI 不可运行' }
-```
-
-根包没有 npm 安装生命周期脚本。锁文件中 `esbuild` 和 macOS 的 `fsevents` 标有安装脚本；上述准备步骤禁用生命周期，并检查 Windows 实际需要的 esbuild 二进制。不得将安装脚本被跳过或平台包缺失解释为依赖齐备。此处不使用 `npx`、全局 Tauri CLI 或临时下载。
-
-## 准备真实 CLI sidecar
-
-`bundle.conf.json` 保留 `../release-inputs/research-workbench-cli`。它来自公开的 `crates/research-cli`，提供只读 MCP 和桌面退出后的任务执行；不是桌面程序启动所必需的子进程，但属于当前发行配置的实际打包依赖。不能用空文件或旧 EXE 代替，也不能通过删除 `externalBin` 隐去它。
-
-先解析锁定依赖，再仅构建 CLI。此步骤不编译前端，也不预先单独构建桌面 EXE。
-
-```powershell
-$ErrorActionPreference = 'Stop'
-if ([string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) { throw '先设置独立 CARGO_TARGET_DIR' }
-$rustInfo = rustc -vV
-if ($LASTEXITCODE -ne 0) { throw 'Rust 工具链不可运行' }
-$hostLine = @($rustInfo | Where-Object { $_ -match '^host: ' })
-if ($hostLine.Count -ne 1) { throw '不能确定真实 Rust host' }
-$triple = $hostLine[0].Substring(6).Trim()
-if ($triple -ne 'x86_64-pc-windows-msvc') { throw '当前步骤仅核对 Windows x64 MSVC；先核实其他目标' }
-cargo metadata --frozen --format-version 1 --filter-platform $triple | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'Cargo 锁定离线解析失败' }
-cargo build --frozen --release -p research-cli --bin research-workbench-cli --target $triple
-if ($LASTEXITCODE -ne 0) { throw 'CLI 构建失败' }
-$cli = Join-Path $env:CARGO_TARGET_DIR "$triple\release\research-workbench-cli.exe"
-if (!(Test-Path -LiteralPath $cli -PathType Leaf) -or (Get-Item -LiteralPath $cli).Length -eq 0) { throw '真实 CLI 产物缺失或为空' }
-New-Item -ItemType Directory -Path 'release-inputs' -Force | Out-Null
-$staged = Join-Path (Get-Location).Path "release-inputs\research-workbench-cli-$triple.exe"
-[System.IO.File]::Copy($cli, $staged, $false) # 已有目标时拒绝覆盖
-if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash) { throw 'CLI 暂存摘要不一致' }
-```
-
-Tauri `externalBin` 的源文件使用目标三元组后缀：上述 Windows x64 文件为 `release-inputs/research-workbench-cli-x86_64-pc-windows-msvc.exe`；安装后的 CLI 名称由 Tauri bundler 去除目标后缀。核对当前本地 CLI 和最终安装结果后再确认实际安装位置。记录源码 manifest、Cargo/npm 锁文件摘要、CLI 命令、退出码和二进制 SHA256。
-
-## 唯一正式打包入口
-
-在真实 sidecar、锁定依赖、NSIS 工具、空间和资源预算全部通过后，执行一次：
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$beforeCargo = (Get-FileHash -LiteralPath 'Cargo.lock' -Algorithm SHA256).Hash
-$beforeNpm = (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash
+$triple = 'x86_64-pc-windows-msvc'
+cargo build --locked --release -p research-cli --bin research-workbench-cli --target $triple --target-dir target
+if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
+New-Item -ItemType Directory -Force release-inputs | Out-Null
+[IO.File]::Copy("$PWD\target\$triple\release\research-workbench-cli.exe", "$PWD\release-inputs\research-workbench-cli-$triple.exe", $false)
 npm run bundle
-if ($LASTEXITCODE -ne 0) { throw '正式打包失败；保存实际输出，先查明原因' }
-if ($beforeCargo -ne (Get-FileHash -LiteralPath 'Cargo.lock' -Algorithm SHA256).Hash) { throw 'Cargo.lock 发生漂移' }
-if ($beforeNpm -ne (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash) { throw 'package-lock.json 发生漂移' }
 ```
 
-`bundle` 调用本地 `tauri build --config src-tauri/bundle.conf.json --bundles nsis`。合并后的 `beforeBuildCommand` 执行一次 `npm run build`，其流程是 `tsc -b`、`scripts/clean-dist.mjs`、`vite build`。无需在正式打包前再执行前端构建。桌面 crate 使用 Tauri CLI 的默认构建 features，入口不添加 `--all-features`。未确认本地 CLI 的 Cargo 参数透传前不固化 `-- --locked`；离线环境及构建前后摘要检查仍需保留。
+打包命令会自动构建前端。公开快照缺少部分测试和示例文件，请使用默认功能集。安装包不附带 WebView2 Runtime。
 
-CLI 的 release 产物位于 `$env:CARGO_TARGET_DIR\x86_64-pc-windows-msvc\release`。未传 `--target` 的桌面 release 产物通常位于 `$env:CARGO_TARGET_DIR\release`，NSIS 位于其 `bundle\nsis` 子目录；以本次 CLI 输出和实际文件为准，记录最终 EXE、安装器及安装后文件摘要。
+</details>
 
-## 配置与开发命令
+## 许可
 
-版本为 `0.6.0`，标识符为 `org.researchworkbench.desktop`。NSIS 保留 `currentUser`、`zlib`、简体中文和英文；程序、安装器及卸载器使用 `icons/icon.ico`。196 项资源映射保留 LICENSE、三个许可索引、双语 notices 及许可文本的真实目录结构。映射配置不能代替安装后的路径、内容和许可页面验证。
-
-- `npm run dev`：启动 Vite 开发服务。
-- `npm run tauri -- dev`：使用本地 Tauri CLI 启动桌面开发流程。
-- `npm run build`：单独检查前端构建；正式打包时由钩子执行。
-- `npm run bundle`：唯一正式 NSIS 打包入口。
-
-公开快照未包含原私有管理脚本及根 `tests/*.test.mjs`，因此删除指向它们的 clean、repo、docs、lint、version、release、desktop 和 test 别名。Rust crate 内仍有真实单元测试，可在独立环境按具体测试名运行；本次入口整改不新增或替代这些测试。版本核对读取 `package.json`、`package-lock.json` 根包、`src-tauri/tauri.conf.json` 和 `src-tauri/Cargo.toml`；Core/Agent/CLI 的 crate 版本当前是 `0.1.0`，不要求它们等于桌面发行版本。
-
-公开构建说明和入口整改不代表新版 CLI、桌面 EXE、NSIS、安装升级、Core 三测试或 47 CLI / 20 IPC 回归已通过。离线依赖或实际工具缺失时保留失败证据，补齐真实依赖后再安排正式构建。
-
-公开 `research-agent/Cargo.toml` 还声明了未包含在快照中的四个 `test-fixtures` fixture bin 源文件和 `live_agent` example。上面的 release 命令不启用这些 feature 或 example；实际 `cargo metadata` 的处理仍需核实。不要使用 `--all-features`、构建这些 example，或据此宣称完整测试源码已闭合。本次最小入口补丁保留 Cargo 文件原样，未恢复缺失文件。
+本项目采用[源码可用许可 MITNA-1.0](LICENSE)，含适用对象限制，未经 OSI 批准。使用、修改或再分发前请阅读完整条款及[第三方声明](docs/THIRD_PARTY_NOTICES.md)。

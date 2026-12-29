@@ -1,99 +1,97 @@
-# Research Workbench 0.6.0
+<p align="center">
+  <img src="src-tauri/icons/research-workbench.svg" width="76" height="76" alt="">
+</p>
 
-Research Workbench is a local research workspace. The desktop application, standalone CLI and NSIS installer are built from this public source tree. See [docs/HELP_051.md](docs/HELP_051.md) for usage and [docs/THIRD_PARTY_NOTICES.en.md](docs/THIRD_PARTY_NOTICES.en.md) for third-party notices. [中文构建说明](README.md).
+<h1 align="center">Research Workbench</h1>
 
-## Windows prerequisites
+<p align="center">
+  <strong>Read the paper. Check the code. Trace the evidence.</strong><br>
+  Keep papers, code and notes in one local project. Follow citations in answers to PDF pages and lines of code.
+</p>
 
-- Node.js compatible with locked Vite 7.3.8: `^20.19.0 || >=22.12.0`, npm and this repository's `package-lock.json`. TypeScript is locked to 5.9.3; Tauri CLI and its Windows x64 package are locked to 2.12.6.
-- A Windows MSVC Rust toolchain, Visual Studio C++ Build Tools and Windows SDK. Confirm the actual host with `rustc -vV`. These instructions cover `x86_64-pc-windows-msvc`; verify other architectures separately.
-- Locked Cargo/npm dependencies and the real NSIS tools and plugins. `useLocalToolsDir=true` requires bundler tools for the new target directory. A registry cache alone does not establish offline readiness.
-- WebView2 Runtime on the destination machine: the configuration uses `webviewInstallMode.type=skip`.
+<p align="center">
+  <a href="README.md">中文</a> · <a href="#download-and-setup">Download &amp; setup</a> · <a href="#first-steps">First steps</a> · <a href="docs/PROJECTS.md">Projects (中文)</a>
+</p>
 
-Run all commands from the repository root. Confirm a dedicated working directory, disk space and a resource budget first. Replace `$work` below with a verified, authorized directory, separate from daily data and previous tasks.
+<p align="center">Windows x64 · 0.6.0 source available · Installer not yet released</p>
+
+## Start with a research question
+
+> The paper says the training and test sets were split by patient. Does the code use patient IDs or visit IDs?
+
+**Fictional example.** Suppose the paper says each patient belongs to one set, but the script groups by `visit_id`. After checking both citations, you have a concrete follow-up question. Can two visits by the same patient land in different sets?
+
+- **Explore a topic** — Choose a research role in Literature Discovery, start a search and review candidate papers and analyses.
+- **Read a paper closely** — Select a PDF passage and add it to a note or send it to the Agent with a question.
+- **Compare studies** — Select papers in the library. In Research Analysis → Evidence Matrix, define fields such as population and split method, then check extracted values against the excerpts.
+- **Check an implementation** — Link a paper, import a local code folder and choose which materials to ask about.
+
+## Download and setup
+
+**Windows x64** · Only source code is available for 0.6.0. Check [GitHub Releases](https://github.com/Leestars21/research-workbench/releases) for future builds. The Windows installer format is NSIS (`.exe`). The source ZIP contains no installer.
+
+### Run from source
+
+Install WebView2 Runtime, Node.js (20.x from 20.19, or 22.12 and later), npm, stable Rust (MSVC x64), Visual Studio C++ Build Tools and the Windows SDK.
+
+Choose **Code → Download ZIP** on GitHub and extract the archive, or clone the repository. Open PowerShell in the folder containing `package.json` and run these commands in order. The first run usually needs internet access for npm and Cargo dependencies.
+
+```powershell
+npm ci
+npm run tauri -- dev
+```
+
+This starts the desktop app in development mode. Running `npm run dev` alone starts only the frontend server.
+
+## First steps
+
+**Read a paper.** Press **Ctrl+O** to open a local PDF, select a sentence and choose Add to note (加入笔记). You can do this without Zotero or a model API key.
+
+**Already use Zotero?** Keep Zotero Desktop running with its local API enabled. In Settings → Literature & Reading → Zotero & Library (Zotero 与文献库), check the address (usually `http://127.0.0.1:23119`), save and refresh collections. Click a paper title and choose an attachment.
+
+### Choose a service for questions
+
+Use a connected Agent or add your own OpenAI-compatible service.
+
+1. Go to Settings → Agent & Models → API Services → Connections and choose Add custom service (添加自定义服务).
+2. Enter the base URL, model name and any required API key. Save the connection and verify tool calling in Model Tests (模型测试).
+3. Start a new local discussion. Open the model selector in the Agent input area and choose a provider and model under 问答后端. Review the materials and costs before sending.
+
+### Read a paper alongside its code
+
+1. **Link the paper.** Select it in the library and go to Research Projects & Notes → New project (新建项目). Enter the research question, check the paper count and save.
+2. **Import the code.** Under Materials (资料), choose a folder (选择文件夹) and preview the import (查看导入预览). Check the file list and warnings, then confirm the copy. Reimport after changing the originals. The project Agent working directory applies to new tasks only. Setting it does not import files.
+3. **Check the answer.** Under Discussion (讨论), enter the question, choose the materials and review the search results (检索并查看资料). Select 与 Agent 讨论已查看资料 to discuss them. Open citations to compare PDF pages and code lines. If a source is missing or has changed, check the version before citing the result.
+
+## FAQ
+
+**Does data leave my computer?** The database, notes and imported copies stay in your local workspace. Online searches contact external sources. Remote models may receive your question and relevant materials, and charges may apply. Check the file list, permissions and service terms before using unpublished data. See [Storage and migration](docs/DATA_STORAGE.md) (Chinese).
+
+**Why does the matrix say “insufficient sources” (来源不足)?** Check that the full text is searchable and inspect the original paper. The study may still have reported the information.
+
+## Development and contributions
+
+When reporting a problem, include the version, steps to reproduce it and a redacted example. Remove credentials and private material. The [user guide](docs/HELP_051.md) is labeled 0.5.4, so some controls may differ in 0.6.0.
+
+<details>
+<summary>Build a Windows x64 installer</summary>
+
+Prepare the npm dependencies, NSIS tools and plugins. Run the following from the repository root, continuing only after each step succeeds. The copy stops if the CLI file already exists. Check its version before proceeding.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$work = 'D:\rwb-build-060' # Replace with a verified dedicated directory
-if (!(Test-Path -LiteralPath $work -PathType Container)) { throw 'Prepare and verify the dedicated working directory first' }
-$env:TEMP = Join-Path $work 'tmp'
-$env:TMP = $env:TEMP
-$env:CARGO_TARGET_DIR = Join-Path $work 'target'
-New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
-$env:CARGO_NET_OFFLINE = 'true'
-$env:npm_config_offline = 'true'
-```
-
-Keep the verified, usable `CARGO_HOME`; do not replace it with an empty cache. If npm dependencies are absent, run the following only after confirming a complete offline cache and Windows optional platform packages:
-
-```powershell
-npm ci --offline --ignore-scripts --no-audit --no-fund
-if ($LASTEXITCODE -ne 0) { throw 'Offline npm dependency preparation failed' }
-node node_modules/esbuild/bin/esbuild --version
-if ($LASTEXITCODE -ne 0) { throw 'esbuild platform binary unavailable; review and prepare the actual offline dependencies' }
-node node_modules/@tauri-apps/cli/tauri.js build --help
-if ($LASTEXITCODE -ne 0) { throw 'Local Tauri CLI is not runnable' }
-```
-
-The root package has no npm installation lifecycle scripts. The lock marks `esbuild` and macOS-only `fsevents` as having installation scripts. These preparation commands disable lifecycle scripts and check the Windows esbuild binary. Skipped scripts or missing platform packages do not establish readiness. No `npx`, global Tauri CLI or temporary download is used.
-
-## Prepare the actual CLI sidecar
-
-`bundle.conf.json` retains `../release-inputs/research-workbench-cli`. It comes from the public `crates/research-cli` crate and provides read-only MCP and task execution after the desktop application exits. The desktop does not require it as a startup subprocess, but it is an actual dependency of this release configuration. Do not substitute an empty file or old EXE, or remove `externalBin` to hide the missing dependency.
-
-Resolve locked dependencies and build only the CLI first. This neither builds the frontend nor separately prebuilds the desktop EXE.
-
-```powershell
-$ErrorActionPreference = 'Stop'
-if ([string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) { throw 'Set a dedicated CARGO_TARGET_DIR first' }
-$rustInfo = rustc -vV
-if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain is not runnable' }
-$hostLine = @($rustInfo | Where-Object { $_ -match '^host: ' })
-if ($hostLine.Count -ne 1) { throw 'Cannot determine the actual Rust host' }
-$triple = $hostLine[0].Substring(6).Trim()
-if ($triple -ne 'x86_64-pc-windows-msvc') { throw 'These steps cover Windows x64 MSVC; verify other targets first' }
-cargo metadata --frozen --format-version 1 --filter-platform $triple | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'Frozen offline Cargo resolution failed' }
-cargo build --frozen --release -p research-cli --bin research-workbench-cli --target $triple
+$triple = 'x86_64-pc-windows-msvc'
+cargo build --locked --release -p research-cli --bin research-workbench-cli --target $triple --target-dir target
 if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
-$cli = Join-Path $env:CARGO_TARGET_DIR "$triple\release\research-workbench-cli.exe"
-if (!(Test-Path -LiteralPath $cli -PathType Leaf) -or (Get-Item -LiteralPath $cli).Length -eq 0) { throw 'Actual CLI artifact missing or empty' }
-New-Item -ItemType Directory -Path 'release-inputs' -Force | Out-Null
-$staged = Join-Path (Get-Location).Path "release-inputs\research-workbench-cli-$triple.exe"
-[System.IO.File]::Copy($cli, $staged, $false) # Refuse to overwrite an existing destination
-if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash) { throw 'Staged CLI hash mismatch' }
-```
-
-Tauri `externalBin` inputs use a target-triple suffix. The Windows x64 input above is `release-inputs/research-workbench-cli-x86_64-pc-windows-msvc.exe`; Tauri removes the suffix from the installed CLI name. Verify the current local CLI and final installation before confirming the actual installed location. Record the source manifest, Cargo/npm lock hashes, CLI command, exit code and binary SHA256.
-
-## The single formal packaging entry
-
-After the actual sidecar, locked dependencies, NSIS tools, disk space and resource budget pass, execute once:
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$beforeCargo = (Get-FileHash -LiteralPath 'Cargo.lock' -Algorithm SHA256).Hash
-$beforeNpm = (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash
+New-Item -ItemType Directory -Force release-inputs | Out-Null
+[IO.File]::Copy("$PWD\target\$triple\release\research-workbench-cli.exe", "$PWD\release-inputs\research-workbench-cli-$triple.exe", $false)
 npm run bundle
-if ($LASTEXITCODE -ne 0) { throw 'Formal packaging failed; preserve output and investigate before retrying' }
-if ($beforeCargo -ne (Get-FileHash -LiteralPath 'Cargo.lock' -Algorithm SHA256).Hash) { throw 'Cargo.lock changed' }
-if ($beforeNpm -ne (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash) { throw 'package-lock.json changed' }
 ```
 
-`bundle` runs local `tauri build --config src-tauri/bundle.conf.json --bundles nsis`. The merged `beforeBuildCommand` runs `npm run build` once: `tsc -b`, `scripts/clean-dist.mjs`, then `vite build`. Do not prebuild the frontend before formal packaging. The desktop uses the Tauri CLI's default build features; the entry does not add `--all-features`. Do not add `-- --locked` until local CLI Cargo argument forwarding is verified; retain offline settings and pre/post lock hashes.
+Packaging builds the frontend automatically. Use the default feature set because some test and example files are absent from the public snapshot. The installer excludes WebView2 Runtime.
 
-The CLI release artifact is under `$env:CARGO_TARGET_DIR\x86_64-pc-windows-msvc\release`. Without an explicit desktop `--target`, desktop release outputs normally reside under `$env:CARGO_TARGET_DIR\release`, with NSIS under `bundle\nsis`. Use actual CLI output and files as evidence, and record the final EXE, installer and installed-file hashes.
+</details>
 
-## Configuration and development
+## License
 
-The release version is `0.6.0`, with identifier `org.researchworkbench.desktop`. NSIS retains `currentUser`, `zlib`, Simplified Chinese and English; application, installer and uninstaller use `icons/icon.ico`. All 196 resource mappings retain LICENSE, three license indexes, bilingual notices and license texts in their actual directory layout. Mapping configuration does not replace verification of installed paths, contents or a license page.
-
-- `npm run dev`: start Vite development service.
-- `npm run tauri -- dev`: start desktop development through the local Tauri CLI.
-- `npm run build`: build the frontend independently; formal packaging invokes it through the hook.
-- `npm run bundle`: the sole formal NSIS packaging entry.
-
-The public snapshot omits the old private management scripts and root `tests/*.test.mjs`, so clean, repo, docs, lint, version, release, desktop and test aliases pointing to them are removed. Real Rust unit tests remain in the crates and may be run by their specific names in an isolated environment; this entry fix does not add or replace them. Check versions in `package.json`, the `package-lock.json` root package, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. Core/Agent/CLI crate versions are currently `0.1.0` and need not equal the desktop release version.
-
-These instructions and entry changes do not establish passing new CLI/desktop/NSIS builds, installation or upgrade checks, the three Core tests, or 47 CLI / 20 IPC regressions. Preserve failures when offline dependencies or tools are missing; prepare actual dependencies before scheduling formal packaging.
-
-The public `research-agent/Cargo.toml` also declares four `test-fixtures` fixture bin sources and a `live_agent` example omitted from this snapshot. The release commands above do not select these features or examples; actual `cargo metadata` handling still needs verification. Do not use `--all-features`, build these examples, or claim complete test-source closure. This minimal entry patch preserves Cargo files and does not restore the missing files.
+[MITNA-1.0](LICENSE) is a source-available license with restrictions on eligible users. It is not OSI-approved. Review the full terms and [third-party notices](docs/THIRD_PARTY_NOTICES.en.md) before use, modification or redistribution.
