@@ -63,3 +63,32 @@ export function readingHistoryMetadata(session: Row) {
   const page = Number.isInteger(lastPage) && lastPage > 0 ? `上次第 ${lastPage} 页` : "上次页码未知";
   return { paper, turns, page };
 }
+
+/** Scope retries to the current conversation. Never infer a retry from matching prose. */
+export function resolvedFailures(messages: Row[], retryOf: ReadonlyMap<string, string>,
+  parents: number[], isToolReply: (text: string) => boolean) {
+  const resolved = new Set<Row>();
+  const questions = new Set<number>();
+  const runs = new Set<string>();
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role !== "assistant") continue;
+    const question = parents[i];
+    const record = message.contextRecord || messages[question]?.contextRecord;
+    const run = record?.modelRunId;
+    const activity = message.streamActivity;
+    const executionStatus = activity?.execution?.status || activity?.status;
+    if (message.status === "completed" && message.text?.trim() && !message.error && !activity?.error &&
+        !["failed", "partial", "interrupted", "cancelled", "generating", "running"].includes(executionStatus || "")) {
+      if ((record?.progressivePaper || record?.progressiveProject) && isToolReply(message.text)) continue;
+      if (question >= 0) questions.add(question);
+      const visited = new Set<string>();
+      for (let prior = retryOf.get(run); prior && !visited.has(prior); prior = retryOf.get(prior)) {
+        visited.add(prior);
+        runs.add(prior);
+      }
+    } else if (message.status === "failed" && !message.text?.trim() &&
+      (questions.has(question) || runs.has(run))) resolved.add(message);
+  }
+  return resolved;
+}

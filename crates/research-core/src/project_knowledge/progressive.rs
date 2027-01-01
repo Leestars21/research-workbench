@@ -499,7 +499,7 @@ impl Core {
                 let identity = if field == "projectFieldIds" { &entry["field"] } else { &entry["id"] };
                 search_scope["selected"] = json!({(field):[identity.clone()]});
             }
-            let bundle=self.context_project_build(&json!({"projectId":scope["projectId"],"question":args["query"],"scope":search_scope,"maxCharacters":limit}))?;
+            let bundle=self.context_project_build(&json!({"projectId":scope["projectId"],"question":args["query"],"scope":search_scope,"maxCharacters":limit,"positiveMatchesOnly":true}))?;
             self.context_project_verify(&json!({"bundle":bundle,"question":args["query"]}))?;
             candidates = bundle["items"].as_array().cloned().unwrap_or_default();
             candidates.retain(|item| item["score"].as_u64().is_some_and(|score| score > 0));

@@ -19,6 +19,7 @@ export type AgentStreamActivityProps = {
   usage?: Row;
   agentName?: string;
   now?: number;
+  disclosed?: boolean;
 };
 const stateLabels: Record<string, string> = {
   completed: "执行已完成", failed: "调用失败", cancelled: "已取消", interrupted: "已中断",
@@ -82,7 +83,7 @@ function ExecutionDetails({ execution }: { execution: ExecutionView }) {
   </div>;
 }
 
-export function AgentStreamActivity({ status, text, activity, generation, usage, agentName = "Agent", now }: AgentStreamActivityProps) {
+export function AgentStreamActivity({ status, text, activity, generation, usage, agentName = "Agent", now, disclosed }: AgentStreamActivityProps) {
   activity = sanitizeAgentStreamActivity(activity);
   const execution = activity?.execution;
   const meter = execution?.contextMeter || contextMeterView(activity?.contextMeter);
@@ -114,6 +115,7 @@ export function AgentStreamActivity({ status, text, activity, generation, usage,
   const requested = audit?.requested || {};
   const confirmed = audit?.confirmed || {};
   const modelValue = (value: unknown, fallback: string) => typeof value === "string" && value ? redactAgentExecutionText(value, 300) : fallback;
+  const History = disclosed ? "div" : "details";
   return <section className="agent-stream-activity" aria-label="Agent 调用进度" data-phase={phase} data-status={observedStatus}>
     <div className="agent-stream-current" role="status" aria-live={active ? "polite" : "off"}>
       {active && <span className="agent-stream-dot" aria-hidden="true" />}
@@ -132,8 +134,8 @@ export function AgentStreamActivity({ status, text, activity, generation, usage,
       {activity!.summaryExcerpted && <small>说明较长，仅显示最近收到的内容。</small>}
       <div>{redactAgentExecutionText(activity!.summary!, 12000)}</div>
     </details>}
-    {(hasHistory || audit || counts || execution || meter) && <details className="agent-stream-history">
-      <summary>执行详情{events.length ? ` · ${activity?.eventCount || events.length} 条事件` : ""}</summary>
+    {(hasHistory || audit || counts || execution || meter) && <History className="agent-stream-history">
+      {!disclosed && <summary>执行详情{events.length ? ` · ${activity?.eventCount || events.length} 条事件` : ""}</summary>}
       {execution && <ExecutionDetails execution={execution} />}
       {!execution && meter && <ContextMeterDetails meter={meter} />}
       {audit && !execution && <dl className="agent-stream-configuration">
@@ -160,6 +162,6 @@ export function AgentStreamActivity({ status, text, activity, generation, usage,
         <p>请求正文和内部推理不记录；令牌、认证与密码字段已隐藏。</p>
         <pre>{JSON.stringify(events.filter(entry => entry.diagnostic).map(({ sequence, at, diagnostic }) => ({ sequence, at, event: diagnostic })), null, 2)}</pre>
       </details>}
-    </details>}
+    </History>}
   </section>;
 }

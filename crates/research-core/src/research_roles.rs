@@ -47,19 +47,8 @@ fn bundled_roles_from_defaults(defaults: &crate::release_defaults::ReleaseDefaul
         if index == 0 {
             role["enabled"] = json!(true);
             role["name"] = defaults.profile["main_role"]["name"].clone();
-            role["analysisFocus"] = defaults.profile["main_role"]["analysis_focus"].clone();
         } else {
             role["name"] = defaults.extension["role"]["name"].clone();
-            role["question"] = defaults.extension["role"]["question"].clone();
-            role["enabled"] = json!(defaults.extension["enabled"] != false);
-            // Approved generic resource uses A/B/C; the extension consumer uses XA/XB/XC.
-            // Preserve the approved numbers exactly and reject incomplete or mixed schemas.
-            for field in ["minimumTargets", "maximumDisplay"] {
-                let quotas = role[field].as_object().expect("generic extension quota object");
-                assert!(quotas.len() == 3 && ["A", "B", "C"].iter().all(|key| quotas.contains_key(*key)),
-                        "generic extension quota keys must be exactly A/B/C");
-                role[field] = json!({"XA": quotas["A"], "XB": quotas["B"], "XC": quotas["C"]});
-            }
         }
         role
     }).collect()
@@ -72,6 +61,29 @@ fn role_groups(value: &Value) -> Vec<Value> {
         "weight":group["ranking_weight"].as_f64().unwrap_or(1.0),
         "minimumQueries":group["minimum_queries"],"candidateBudget":group["candidate_budget"]
     })).collect()
+}
+
+// Source documents can use the older A/B/C spelling or the scorer's XA/XB/XC
+// spelling. The explicit consumer slot wins, even if zero, and missing slots
+// fall back to the neutral release defaults. Malformed supplied values remain
+// visible to validate_role instead of being silently corrected.
+fn extension_quotas(source: &Value, fallback: &Value) -> Value {
+    let mut quotas = serde_json::Map::new();
+    for (grade, legacy) in [("XA", "A"), ("XB", "B"), ("XC", "C")] {
+        let value = source.get(grade).or_else(|| source.get(legacy))
+            .or_else(|| fallback.get(grade)).or_else(|| fallback.get(legacy))
+            .cloned().unwrap_or_else(|| json!(0));
+        quotas.insert(grade.to_string(), value);
+    }
+    Value::Object(quotas)
+}
+
+fn configured_text_or(source: &Value, fallback: &Value) -> Value {
+    if source.as_str().is_some_and(|value| !value.trim().is_empty()) {
+        source.clone()
+    } else {
+        fallback.clone()
+    }
 }
 
 fn roles_from_source(
@@ -114,17 +126,18 @@ fn roles_from_source(
         "maximumDisplay":{"A":6,"B":6,"C":0},"maximumTotalDisplay":profile["summary"]["maximum_candidates"].as_u64().unwrap_or(6),
         "maximumManualDisplay":profile["summary"]["maximum_manual_review"].as_u64().unwrap_or(5),
         "excludedTerms":[],"requiredTerms":[],"deferredTopics":profile["deferred_topics"],
-        "analysisFocus":"优先强度参数贝叶斯标定、可辨识性、先验敏感性、似然与低维模型偏差；其次CLT/Abaqus首次失效；最后联合后验传播。区分材料级留出、数值校核与独立结构实验验证。",
+        "analysisFocus":configured_text_or(&profile["main_role"]["analysis_focus"], &neutral.profile["main_role"]["analysis_focus"]),
         "sourceSchedule":{"id":"uq-2","status":"PAUSED","registered":false},
         "expandedPool":journals["expanded_pool"]
     }).as_object().unwrap() { main[key] = value.clone(); }
     let mut extra = base;
     for (key, value) in json!({
         "id":extension["role"].get("id").cloned().unwrap_or_else(|| neutral.extension["role"]["id"].clone()),"name":neutral.extension["role"]["name"],"track":"extension","researchFitPolicy":extension["researchFitPolicy"],
-        "question":"LLM、不确定性优化与材料实验发现，及其向复合材料参数标定和实验设计的迁移",
+        "question":configured_text_or(&extension["role"]["question"], &neutral.extension["role"]["question"]),
         "primaryStage":profile["primary_stage"],"queryGroups":role_groups(&extension["query_groups"]),
-        "lookbackDays":extension["lookback_days"],"minimumTargets":extension["minimum_targets"],
-        "maximumDisplay":extension["maximum_display"],"maximumTotalDisplay":extension["maximum_total_display"],
+        "enabled":extension["enabled"].as_bool().unwrap_or(false),
+        "lookbackDays":extension["lookback_days"],"minimumTargets":extension_quotas(&extension["minimum_targets"], &neutral.extension["minimum_targets"]),
+        "maximumDisplay":extension_quotas(&extension["maximum_display"], &neutral.extension["maximum_display"]),"maximumTotalDisplay":extension["maximum_total_display"],
         "maximumManualDisplay":extension["maximum_manual_display"],"weights":{"keyword":0.2,"reading_value":0.2,"research_fit":0.6},
         "minimumCoreFit":7,"requiredTerms":[],"excludedTerms":[],"deferredTopics":[],
         "analysisFocus":extension["reading_position"],"sourceSchedule":{"id":"llm-ai","status":"PAUSED","registered":false},

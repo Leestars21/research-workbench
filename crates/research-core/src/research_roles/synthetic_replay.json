@@ -1,0 +1,441 @@
+{
+  "version": 1,
+  "evidence": "Invented public scoring fixtures; fixed expectation table derived from explicit term/weight arithmetic; no production evaluator or private replay.",
+  "fixtures": [
+    {
+      "name": "core",
+      "paper": {
+        "id": "core",
+        "title": "Synthetic research methodology study",
+        "abstract": "Measurement validity in a simulated sample.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-core",
+        "stableUrl": "https://example.invalid/core",
+        "venue": "Synthetic Evidence Journal",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 9,
+        "readingValueScore": 10,
+        "researchFitScore": 9,
+        "score": 9.2,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 0.3,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "future",
+      "paper": {
+        "id": "future",
+        "title": "Synthetic research methodology future scenario",
+        "abstract": "Fixture deferred subject is postponed.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-future",
+        "stableUrl": "https://example.invalid/future",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 5.5,
+        "readingValueScore": 5.5,
+        "researchFitScore": 5.5,
+        "score": 5.5,
+        "researchFitScope": "future_extension",
+        "class": "B",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "statistics",
+      "paper": {
+        "id": "statistics",
+        "title": "Synthetic statistics tutorial",
+        "abstract": "A standalone probability tutorial.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-statistics",
+        "stableUrl": "https://example.invalid/statistics",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 0,
+        "readingValueScore": 0,
+        "researchFitScore": 0,
+        "score": 0,
+        "researchFitScope": "outside_research_scope",
+        "class": "D",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "extension-core",
+      "paper": {
+        "id": "extension-core",
+        "title": "Synthetic reproducible research",
+        "abstract": "Open science practices in simulated samples.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-extension-core",
+        "stableUrl": "https://example.invalid/extension-core",
+        "venue": "Synthetic Methods Journal",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 0,
+        "readingValueScore": 1,
+        "researchFitScore": 0,
+        "score": 0.2,
+        "researchFitScope": "outside_research_scope",
+        "class": "D",
+        "primaryStageFit": false,
+        "extensionScore": 9.2,
+        "extensionGrade": "XA"
+      }
+    },
+    {
+      "name": "title-only-main",
+      "paper": {
+        "id": "title-only-main",
+        "title": "Synthetic research methodology",
+        "abstract": "",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-title-only-main",
+        "stableUrl": "https://example.invalid/title-only-main",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 6.5,
+        "readingValueScore": 6.5,
+        "researchFitScore": 6.5,
+        "score": 6.5,
+        "researchFitScope": "current_core",
+        "class": "B",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "main-reproducibility",
+      "paper": {
+        "id": "main-reproducibility",
+        "title": "Synthetic research reproducibility",
+        "abstract": "A fictional replication protocol.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-main-reproducibility",
+        "stableUrl": "https://example.invalid/main-reproducibility",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 9,
+        "readingValueScore": 9,
+        "researchFitScore": 9,
+        "score": 9,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "partial-main",
+      "paper": {
+        "id": "partial-main",
+        "title": "Synthetic controlled observation study",
+        "abstract": "Simulated observations only.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-partial-main",
+        "stableUrl": "https://example.invalid/partial-main",
+        "venue": "Synthetic Additional Journal",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 8,
+        "readingValueScore": 8.5,
+        "researchFitScore": 8,
+        "score": 8.1,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 0.1,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "title-only-extension",
+      "paper": {
+        "id": "title-only-extension",
+        "title": "Synthetic open science practices",
+        "abstract": "",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-title-only-extension",
+        "stableUrl": "https://example.invalid/title-only-extension",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 0,
+        "readingValueScore": 0,
+        "researchFitScore": 0,
+        "score": 0,
+        "researchFitScope": "outside_research_scope",
+        "class": "D",
+        "primaryStageFit": false,
+        "extensionScore": 6.5,
+        "extensionGrade": "XB"
+      }
+    },
+    {
+      "name": "both-tracks",
+      "paper": {
+        "id": "both-tracks",
+        "title": "Synthetic research methodology and reproducible research",
+        "abstract": "A fictional multi-track methods comparison.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-both-tracks",
+        "stableUrl": "https://example.invalid/both-tracks",
+        "venue": "Synthetic Methods Journal",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 9,
+        "readingValueScore": 10,
+        "researchFitScore": 9,
+        "score": 9.2,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 9.2,
+        "extensionGrade": "XA"
+      }
+    },
+    {
+      "name": "outside-high-tier",
+      "paper": {
+        "id": "outside-high-tier",
+        "title": "Synthetic unrelated geometry",
+        "abstract": "A fictional geometry tutorial.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-outside-high-tier",
+        "stableUrl": "https://example.invalid/outside-high-tier",
+        "venue": "Synthetic Evidence Journal",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 0,
+        "readingValueScore": 1.5,
+        "researchFitScore": 0,
+        "score": 0.3,
+        "researchFitScope": "outside_research_scope",
+        "class": "D",
+        "primaryStageFit": false,
+        "extensionScore": 0.3,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "future-date",
+      "paper": {
+        "id": "future-date",
+        "title": "Synthetic research methodology",
+        "abstract": "A hypothetical future publication.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2027,
+        "publicationDate": "2027-06-01",
+        "doi": "10.9999/synthetic-future-date",
+        "stableUrl": "https://example.invalid/future-date",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 9,
+        "readingValueScore": 9,
+        "researchFitScore": 9,
+        "score": 9,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "no-identity",
+      "paper": {
+        "id": "no-identity",
+        "title": "Synthetic research methodology",
+        "abstract": "A fictional report with no identifier.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "",
+        "stableUrl": "",
+        "venue": "Synthetic Methods Journal",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 9,
+        "readingValueScore": 10,
+        "researchFitScore": 9,
+        "score": 9.2,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 0.2,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "deferred-only",
+      "paper": {
+        "id": "deferred-only",
+        "title": "Synthetic fixture deferred subject",
+        "abstract": "No current method matches.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-deferred-only",
+        "stableUrl": "https://example.invalid/deferred-only",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 0,
+        "readingValueScore": 0,
+        "researchFitScore": 0,
+        "score": 0,
+        "researchFitScope": "future_extension",
+        "class": "D",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    },
+    {
+      "name": "partial-extension",
+      "paper": {
+        "id": "partial-extension",
+        "title": "Synthetic open science",
+        "abstract": "A fictional partial keyword pair.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-partial-extension",
+        "stableUrl": "https://example.invalid/partial-extension",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 0,
+        "readingValueScore": 0,
+        "researchFitScore": 0,
+        "score": 0,
+        "researchFitScope": "outside_research_scope",
+        "class": "D",
+        "primaryStageFit": false,
+        "extensionScore": 8,
+        "extensionGrade": "XA"
+      }
+    },
+    {
+      "name": "case-insensitive",
+      "paper": {
+        "id": "case-insensitive",
+        "title": "SYNTHETIC RESEARCH METHODOLOGY",
+        "abstract": "A simulated robust method.",
+        "authors": [
+          "Synthetic Fixture Author"
+        ],
+        "firstAuthorFamily": "Fixture",
+        "year": 2025,
+        "publicationDate": "2025-06-01",
+        "doi": "10.9999/synthetic-case-insensitive",
+        "stableUrl": "https://example.invalid/case-insensitive",
+        "venue": "Unknown Synthetic Venue",
+        "documentType": "journal-article"
+      },
+      "expected": {
+        "keywordScore": 9,
+        "readingValueScore": 9,
+        "researchFitScore": 9,
+        "score": 9,
+        "researchFitScope": "current_core",
+        "class": "A",
+        "primaryStageFit": false,
+        "extensionScore": 0,
+        "extensionGrade": "XD"
+      }
+    }
+  ]
+}

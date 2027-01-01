@@ -63,6 +63,7 @@ export function SummaryResults({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [compareId, setCompareId] = useState("");
   const [working, setWorking] = useState("");
+  const actionBusy = useRef<{ paperId: string } | undefined>(undefined);
   const [armed, setArmed] = useState("");
   const [noteConflict, setNoteConflict] = useState("");
   const [linking, setLinking] = useState(false);
@@ -146,6 +147,20 @@ export function SummaryResults({
   const plugin = pluginNotes.find((note) => note.key === pluginKey);
   const draft = selected ? (drafts[selected.id] ?? selected.content ?? "") : "";
   const dirty = Boolean(selected) && draft !== (selected?.content ?? "");
+  const delivery = useRef({ owner, selected, dirty, pluginKey, revision: 0 });
+  const previousDelivery = delivery.current;
+  const changedDelivery = previousDelivery.owner !== owner || previousDelivery.selected?.id !== selected?.id ||
+    previousDelivery.selected?.content !== selected?.content || previousDelivery.selected?.updatedAt !== selected?.updatedAt ||
+    previousDelivery.dirty !== dirty || previousDelivery.pluginKey !== pluginKey;
+  delivery.current = { owner, selected, dirty, pluginKey, revision: previousDelivery.revision + (changedDelivery ? 1 : 0) };
+  const deliveryRevision = delivery.current.revision;
+  const canDeliver = (summary: Row) => {
+    const current = delivery.current;
+    return ownsPaper() && current.owner === owner && current.revision === deliveryRevision && !current.pluginKey && !current.dirty &&
+      current.selected !== undefined && current.selected.id === summary.id && current.selected.content === summary.content &&
+      current.selected.updatedAt === summary.updatedAt;
+  };
+  useEffect(() => { setZoteroFor(""); setLinking(false); }, [selectedId, pluginKey, dirty]);
   const others = versions.filter((v) => v.id !== selectedId);
   const compared = others.find((v) => v.id === compareId) || others[0];
   const difference = useMemo(
@@ -172,13 +187,15 @@ export function SummaryResults({
   }, [focusSummaryId, selected, pluginKey, tab, onPresented]);
 
   async function act(name: string, action: () => Promise<void>) {
-    if (working || !ownsPaper()) return;
+    if (actionBusy.current === owner || !ownsPaper()) return;
+    actionBusy.current = owner;
     setWorking(name);
     try {
       await action();
     } catch (problem) {
       if (ownsPaper()) host.error(errorText(problem));
     } finally {
+      if (actionBusy.current === owner) actionBusy.current = undefined;
       if (ownsPaper()) { setWorking(""); setArmed(""); }
     }
   }
@@ -208,6 +225,7 @@ export function SummaryResults({
     });
   const saveNote = (summary: Row, mode: "auto" | "new") =>
     act("note", async () => {
+      if (!canDeliver(summary)) return;
       const result = await call("summaries.note.save", { id: summary.id, mode });
       if (!ownsPaper()) return;
       if (result.status === "conflict") {
@@ -226,8 +244,9 @@ export function SummaryResults({
     });
   const openLinking = () =>
     act("notes", async () => {
+      if (!selected || !canDeliver(selected)) return;
       const listed = await call("notes.list", { paperId });
-      if (!ownsPaper()) return;
+      if (!canDeliver(selected)) return;
       const items: Row[] = listed.items || [];
       setNotes(items);
       setLinkNoteId(items[0]?.id || "");
@@ -235,6 +254,7 @@ export function SummaryResults({
     });
   const linkNote = (summary: Row) =>
     act("link", async () => {
+      if (!canDeliver(summary)) return;
       const result = await call("summaries.note.save", { id: summary.id, mode: linkMode, noteId: linkNoteId });
       if (!ownsPaper()) return;
       host.notice(result.status === "appended" ? "已追加到所选笔记的末尾" : "已关联到所选笔记，笔记内容没有改动");
@@ -243,16 +263,18 @@ export function SummaryResults({
     });
   const copyMarkdown = (summary: Row) =>
     act("copy", async () => {
+      if (!canDeliver(summary)) return;
       const exported = await call("summaries.export", { id: summary.id });
-      if (!ownsPaper()) return;
+      if (!canDeliver(summary)) return;
       await copyText(exported.markdown);
       if (ownsPaper()) host.notice("已复制 Markdown（含来源说明）");
     });
   const exportMarkdown = (summary: Row) =>
     act("export", async () => {
+      if (!canDeliver(summary)) return;
       const exported = await call("summaries.export", { id: summary.id });
-      if (!ownsPaper()) return;
-      const path = await saveTextFile(exported.filename, exported.markdown, "md");
+      if (!canDeliver(summary)) return;
+      const path = await saveTextFile(exported.filename, exported.markdown, "md", () => canDeliver(summary));
       if (path && ownsPaper()) host.notice("已导出：" + path);
     });
   const remove = (summary: Row) =>
@@ -586,7 +608,7 @@ export function SummaryResults({
               <Button disabled={Boolean(working)} icon="export" onClick={() => exportMarkdown(selected)}>
                 导出 Markdown
               </Button>
-              <Button disabled={Boolean(working)} onClick={() => setZoteroFor(selected.id)}>
+              <Button disabled={Boolean(working)} onClick={() => { if (actionBusy.current !== owner && canDeliver(selected)) setZoteroFor(selected.id); }}>
                 保存到 Zotero…
               </Button>
               <Button disabled={Boolean(working)} icon="refresh" onClick={() => onRegenerate(paperId, source.consideredAttachmentKey || source.attachmentKey || "", paper.title || "")}>
@@ -607,9 +629,9 @@ export function SummaryResults({
                 </Button>
               )}
             </div>
-            {dirty && tab !== "edit" && (
+            {dirty && (
               <p className="summary-callout" data-tone="warn">
-                这个版本有未保存的修改。保存为笔记、导出和写入 Zotero 使用的是已保存的内容。
+                这个版本有未保存的修改。请先保存修改，或放弃修改后，再复制、导出、保存为笔记或写入 Zotero。
               </p>
             )}
             {noteConflict && (
@@ -695,7 +717,7 @@ export function SummaryResults({
                   <Button variant="primary" disabled={!dirty || !draft.trim() || Boolean(working)} onClick={() => saveEdit(selected)}>
                     保存修改
                   </Button>
-                  <Button disabled={!dirty} onClick={() => setDrafts(({ [selected.id]: _dropped, ...rest }) => rest)}>
+                  <Button disabled={!dirty || Boolean(working)} onClick={() => { if (actionBusy.current !== owner) setDrafts(({ [selected.id]: _dropped, ...rest }) => rest); }}>
                     放弃未保存的修改
                   </Button>
                   {selected.edited && (
@@ -768,8 +790,8 @@ export function SummaryResults({
           </>
         )}
       </section>
-      {zoteroFor && (
-        <ZoteroWriteDialog host={host} summaryId={zoteroFor} onClose={() => setZoteroFor("")} onChanged={() => void load()} />
+      {zoteroFor && selected?.id === zoteroFor && !dirty && (
+        <ZoteroWriteDialog host={host} summaryId={zoteroFor} canWrite={() => canDeliver(selected)} onClose={() => setZoteroFor("")} onChanged={() => void load()} />
       )}
     </div>
   );

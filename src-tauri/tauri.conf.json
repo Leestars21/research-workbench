@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Research Workbench",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "identifier": "org.researchworkbench.desktop",
   "build": {"beforeDevCommand":"npm run dev","devUrl":"http://127.0.0.1:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
-  "app": {"windows":[{"label":"main","create":false,"title":"Research Workbench · 0.6.0","decorations":false,"width":1420,"height":920,"minWidth":900,"minHeight":500}],"security":{"csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost; object-src 'none'"}},
-  "bundle":{"active":true,"useLocalToolsDir":true,"targets":["nsis"],"icon":["icons/icon.ico"],"windows":{"nsis":{"installMode":"currentUser","compression":"zlib","languages":["SimpChinese","English"],"displayLanguageSelector":true}}}
+  "app": {"windows":[{"label":"main","create":false,"title":"Research Workbench · 0.7.0","decorations":false,"width":1420,"height":920,"minWidth":900,"minHeight":500}],"security":{"csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost; object-src 'none'"}},
+  "bundle":{"resources":{"../runtime/render.lua":"runtime/render.lua"},"active":true,"useLocalToolsDir":true,"targets":["nsis"],"icon":["icons/icon.ico"],"windows":{"nsis":{"installMode":"currentUser","compression":"zlib","languages":["SimpChinese","English"],"displayLanguageSelector":true}}}
 }

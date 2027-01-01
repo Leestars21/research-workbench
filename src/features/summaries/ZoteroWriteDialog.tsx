@@ -23,11 +23,13 @@ const outcomes: Record<string, { title: string; tone: Tone }> = {
 export function ZoteroWriteDialog({
   host,
   summaryId,
+  canWrite = () => true,
   onClose,
   onChanged,
 }: {
   host: WorkbenchHost;
   summaryId: string;
+  canWrite?: () => boolean;
   onClose: () => void;
   /** Called after a note was created, so the caller can reload the summary. */
   onChanged: () => void;
@@ -41,6 +43,7 @@ export function ZoteroWriteDialog({
 
   /** Reads the target and its child notes again. `keep` leaves the shown preview in place meanwhile. */
   async function load(keep = false) {
+    if (!canWrite()) return;
     const ticket = guard.current.next();
     if (!keep) setPreview(null);
     setError("");
@@ -60,7 +63,7 @@ export function ZoteroWriteDialog({
   }, [summaryId]);
 
   async function write() {
-    if (!preview?.canWrite || !confirmed || writing) return;
+    if (!preview?.canWrite || !confirmed || writing || !canWrite()) return;
     setWriting(true);
     setOutcome(null);
     let result: Row;

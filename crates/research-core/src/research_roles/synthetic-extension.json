@@ -1,0 +1,87 @@
+{
+  "researchFitPolicy": {
+    "mode": "configured",
+    "schemaVersion": 1
+  },
+  "version": 1,
+  "enabled": true,
+  "role": {
+    "id": "research-extension",
+    "name": "跨学科方法与研究实践",
+    "question": "哪些通用研究方法、开放科学实践和证据综合方法可用于改进当前研究问题的设计与验证？"
+  },
+  "reading_position": "关注跨学科方法的可复现步骤、数据要求、适用条件和验证证据；说明迁移到当前研究问题需要的调整，并列出尚需核查的条件。",
+  "query_groups": [
+    {
+      "id": "open-research",
+      "label": "开放研究与复现",
+      "terms": [
+        "reproducible research",
+        "open science practices",
+        "research transparency"
+      ],
+      "ranking_weight": 0.4,
+      "minimum_queries": {
+        "OpenAlex": 1,
+        "Crossref": 1
+      },
+      "candidate_budget": 15,
+      "deferred": false
+    },
+    {
+      "id": "evidence-synthesis-methods",
+      "label": "证据综合方法",
+      "terms": [
+        "systematic review methods",
+        "evidence synthesis methods",
+        "meta analysis methodology"
+      ],
+      "ranking_weight": 0.35,
+      "minimum_queries": {
+        "OpenAlex": 1,
+        "Crossref": 1
+      },
+      "candidate_budget": 15,
+      "deferred": false
+    },
+    {
+      "id": "method-evaluation",
+      "label": "研究方法评价",
+      "terms": [
+        "experimental design methods",
+        "model evaluation methods",
+        "research data quality"
+      ],
+      "ranking_weight": 0.25,
+      "minimum_queries": {
+        "OpenAlex": 1,
+        "Crossref": 1
+      },
+      "candidate_budget": 15,
+      "deferred": false
+    }
+  ],
+  "lookback_days": [
+    365,
+    730,
+    1825
+  ],
+  "minimum_targets": {
+    "XA": 1,
+    "XB": 1,
+    "XC": 0
+  },
+  "maximum_display": {
+    "XA": 2,
+    "XB": 1,
+    "XC": 1
+  },
+  "maximum_total_display": 3,
+  "maximum_manual_display": 2,
+  "source_limits": {
+    "OpenAlex": 20,
+    "Crossref": 20
+  },
+  "seed": null,
+  "seed_once": false
+}

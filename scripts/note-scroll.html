@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<div id="root"></div>
+<script type="module">
+import {createElement as h, useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import NoteEditor from '/src/features/notes/NoteEditor.tsx'
+import '/src/features/agents/agent-shell.css'
+import '/src/app/experience-045.css'
+import '/src/style.css'
+import 'katex/dist/katex.min.css'
+import '/src/appearance.css'
+
+const doc = '# Synthetic\n\n' + ('Paragraph $a^2+b^2=c^2$.\n\nhttps://example.invalid/' +
+  'long'.repeat(55) + '\n\n$$\nE=mc^2\n$$\n\n').repeat(42) + 'SCROLL-TAIL'
+function Fixture() {
+  const [id, select] = useState('A')
+  const [draft, change] = useState({})
+  const [agent, toggle] = useState(true)
+  const cols = '56px 190px 4px minmax(0,1fr) ' + (agent ? '4px 310px' : '0px 0px')
+  return h('div', {className:'workbench workbench-dual',style:{gridTemplateColumns:cols}},
+    h('main', null,
+      h('div',{className:'workspace-location'},'Workspace'),
+      h('div',{className:'tabbar'},
+        ...['A','B'].map(key=>h('button',{key,onClick:()=>select(key)},key)),
+        h('button',{onClick:()=>toggle(!agent)},'Agent')),
+      // Match App.researchNoteEditor including the intermediate visibility wrapper.
+      h('div',{className:'research-note-pane'},
+        h('header',{className:'research-note-heading'},h('strong',null,id),h('p',null,'Synthetic note')),
+        h('div',{hidden:false},h(NoteEditor,{
+          key:id,id,content:draft[id] ?? (id==='A'?doc:'Second note'),
+          onChange:v=>change(prev=>({...prev,[id]:v})),onLink:()=>{},onSave:()=>{},onDelete:()=>{},
+          saveState:draft[id]===undefined?'saved':'pending'
+        })),
+        h('details',null,h('summary',null,'Review')))),
+    agent && h('aside',{className:'agent-panel'},
+      h('div',{className:'messages'},Array.from({length:200},(_,i)=>h('p',{key:i},'Agent '+i)))))
+}
+createRoot(document.querySelector('#root')).render(h(Fixture))
+</script>

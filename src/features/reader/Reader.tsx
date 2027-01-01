@@ -779,10 +779,12 @@ export default function Reader({
       }
     };
     (async () => {
-      const result = await call("reader.load", {
-        paperId: paper.id,
-        ...source,
-      });
+      const request: Row = { paperId: paper.id, ...source };
+      // Reopened tabs can carry a snapshot path. Core resolves managed PDFs by key only.
+      if (typeof request.attachmentKey === "string" && request.attachmentKey.startsWith("rwb-local-")) {
+        delete request.path;
+      }
+      const result = await call("reader.load", request);
       if (!live()) return;
       // Core says which attachment it opened and what its content is: annotations,
       // selections and the text index are recorded for exactly that file.
@@ -903,18 +905,48 @@ export default function Reader({
   useEffect(() => {
     let checking = false;
     let stopped = false;
-    const timer = setInterval(() => {
+    const interval = 20_000;
+    const check = () => {
       const current = loaded.current;
-      if (!current || checking) return;
+      if (stopped || !current || checking) return;
       checking = true;
       void call("sources.check", { paperId: current.paperId, attachmentKey: current.attachmentKey, expectedSha256: current.sha256, forceHash: false, refresh: false }).then(result => {
         if (stopped || loaded.current !== current) return;
         setSourceCondition(result.usable ? "current" : result.snapshot?.contentStatus === "current" ? "replaced" : result.snapshot?.contentStatus || "unavailable");
         setSourceConditionMessage(result.usable ? "" : result.message || "当前文件来源需重新核对。已加载内容和原选区保留。");
       }).catch(error => { if (!stopped && loaded.current === current) { setSourceCondition("unavailable"); setSourceConditionMessage(errorText(error)); } }).finally(() => { checking = false; });
-    }, 20_000);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [paper.id, source.attachmentKey, source.path, reload]);
+    };
+    if (typeof source.attachmentKey !== "string" || !source.attachmentKey.startsWith("rwb-local-")) {
+      const timer = setInterval(check, interval);
+      return () => { stopped = true; clearInterval(timer); };
+    }
+
+    // Managed checks read the whole PDF. Keep the deadline across short focus changes
+    // and run at most one overdue check when the reader becomes active again.
+    let due = performance.now() + interval;
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (stopped || document.hidden || !document.hasFocus()) return;
+      const now = performance.now();
+      if (now >= due) {
+        due = now + interval;
+        check();
+      }
+      timer = window.setTimeout(schedule, Math.ceil(due - now));
+    };
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("focus", schedule);
+    window.addEventListener("blur", schedule);
+    schedule();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("focus", schedule);
+      window.removeEventListener("blur", schedule);
+    };
+  }, [paper.id, source.attachmentKey, source.path, reload, workspaceNamespace]);
 
   useEffect(() => {
     const pdfViewer = viewer.current;

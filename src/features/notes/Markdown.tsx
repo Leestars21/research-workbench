@@ -1,5 +1,6 @@
 import "../../shared/reading-provenance.css";
 import ReactMarkdown from "react-markdown";
+import { remarkAnswerMath } from "../agents/answer-math";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
@@ -22,19 +23,22 @@ export function Markdown({
   onLink,
   images,
   raw = false,
+  answerPhase,
+  bodyOwner,
 }: {
   text: string;
   onLink?: (href: string) => void;
   images?: NoteImages;
   raw?: boolean;
+  answerPhase?: "generating" | "final";
+  bodyOwner?: { messageId: string; attemptId: string; runId: string };
 }) {
   const reading = raw ? { body: text, metadata: "" } : summaryReadingView(text);
-  return (
-    <>
-    {summaryReadingWarnings(reading.metadata).map(warning => <p className="summary-reading-warning" role="note" key={warning}>{warning}</p>)}
-    {reading.metadata && <details className="summary-provenance"><summary>来源与生成记录</summary><pre>{reading.metadata}</pre></details>}
+  const markdown = (
     <ReactMarkdown
-      remarkPlugins={[remarkMath, remarkGfm, remarkReadableEmphasis]}
+      remarkPlugins={answerPhase
+        ? [remarkMath, remarkGfm, [remarkAnswerMath, answerPhase], remarkReadableEmphasis]
+        : [remarkMath, remarkGfm, remarkReadableEmphasis]}
       rehypePlugins={[rehypeKatex]}
       urlTransform={(url, key, node) => transformUrl(url, key, node.tagName)}
       components={{
@@ -71,6 +75,12 @@ export function Markdown({
     >
       {reading.body}
     </ReactMarkdown>
+  );
+  return (
+    <>
+    {summaryReadingWarnings(reading.metadata).map(warning => <p className="summary-reading-warning" role="note" key={warning}>{warning}</p>)}
+    {reading.metadata && <details className="summary-provenance"><summary>来源与生成记录</summary><pre>{reading.metadata}</pre></details>}
+    {bodyOwner ? <div data-answer-markdown="true" data-answer-message-id={bodyOwner.messageId} data-answer-attempt-id={bodyOwner.attemptId} data-answer-run-id={bodyOwner.runId}>{markdown}</div> : markdown}
     </>
   );
 }

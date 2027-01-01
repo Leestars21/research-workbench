@@ -22,7 +22,13 @@ export default function ResearchCandidates({ run, busy, actions, onDecision, onP
   function changeFilter(value: string, text = false) { navigation.current++;if (list.current) scroll.current.set(key, list.current.scrollTop);if (text) setQuery(value);else setFilter(value); }
   function move(event: React.KeyboardEvent) {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();const index = items.findIndex(p => p.id === paper?.id);
+    event.preventDefault();
+    if (runIdentity.current !== run.runId || list.current !== event.currentTarget) return;
+    const button = event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>("button[data-candidate-id]") : null;
+    const focusedId = button?.parentElement === event.currentTarget ? button.dataset.candidateId : undefined;
+    const focusedIndex = focusedId ? items.findIndex(p => p.id === focusedId) : -1;
+    const index = focusedIndex >= 0 ? focusedIndex : items.findIndex(p => p.id === paper?.id);
     const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
     const target = items[next];if (!target) return;setSelected(target.id);
     const ticket = ++navigation.current, owner = run.runId;

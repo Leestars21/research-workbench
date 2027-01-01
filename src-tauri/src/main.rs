@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::{path::PathBuf, sync::{Arc, Mutex, atomic::{AtomicBool, AtomicUsize, Ordering}}};
 use tauri::{Emitter, Manager, State};
 mod desktop_menu;
+mod mcp_review;
 mod note_scope;
 mod note_window;
 mod attachment_reveal;
@@ -218,6 +219,7 @@ async fn execute<R:tauri::Runtime>(window:tauri::WebviewWindow<R>,op: String, ar
     if op=="workspaces.current" {return Ok(state.session.lock().map_err(|_|"工作区锁不可用")?.descriptor.clone());}
     if op=="workspaces.list" {return Ok(state.registry.lock().map_err(|_|"工作区注册表锁不可用")?.list());}
     if matches!(op.as_str(),"workspaces.create"|"workspaces.open"|"workspaces.migrate"|"backup.restore") {
+        state.handle.state::<research_core::McpGate>().revoke();
         let session=state.session.clone();let registry=state.registry.clone();let handle=state.handle.clone();let note_readers=state.note_readers.clone();let exiting=state.exiting.clone();
         let shell_data_directory=state.webview_data_dir.clone();
         let agent_connections=state.agent_connections.clone();
@@ -225,6 +227,7 @@ async fn execute<R:tauri::Runtime>(window:tauri::WebviewWindow<R>,op: String, ar
     }
     if op=="workspaces.inspect" {return tauri::async_runtime::spawn_blocking(move ||research_core::inspect_workspace(&PathBuf::from(args["path"].as_str().unwrap_or("")))).await.map_err(|e|e.to_string())?;}
     if op=="desktop.exit" {
+        state.handle.state::<research_core::McpGate>().revoke();
         let current=state.session.lock().map_err(|_|"工作区锁不可用")?;
         verify_workspace(&current.descriptor,workspace_id.as_deref())?;
         let mut note_readers=state.note_readers.lock().map_err(|_|"笔记窗口工作区锁不可用")?;
@@ -253,9 +256,41 @@ async fn execute<R:tauri::Runtime>(window:tauri::WebviewWindow<R>,op: String, ar
     };
     let application_data_dir=state.webview_data_dir.parent().map(|path|path.to_path_buf());
     let journal_handle=state.handle.clone();
+    let csl_job = match op.as_str() {
+        "localLibrary.csl.render" | "localLibrary.csl.cancel" => {
+            let workspace = workspace_id.as_deref().filter(|id| !id.is_empty()).ok_or("CSL_WORKSPACE_REQUIRED")?;
+            let id = args["requestId"].as_str().ok_or("CSL_INPUT")?;
+            if op == "localLibrary.csl.cancel" {
+                return research_core::csl_host::cancel(workspace, id).map(Value::Bool);
+            }
+            Some(research_core::csl_host::Job::register(workspace, id)?)
+        }
+        "localLibrary.csl.saveNew" if workspace_id.as_deref().unwrap_or("").is_empty() => {
+            return Err("CSL_WORKSPACE_REQUIRED".into());
+        }
+        _ => None,
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let _lease=lease;
         let _restore_lease=restore_lease;
+        if let Some(job) = csl_job {
+            let root = std::env::var_os("CSL_TEXLIVE_ROOT").filter(|s| !s.is_empty())
+                .map(PathBuf::from).ok_or("CSL_INSTALLATION_REQUIRED")?;
+            #[cfg(debug_assertions)]
+            let worker = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../runtime/render.lua");
+            #[cfg(not(debug_assertions))]
+            let worker = journal_handle.path().resource_dir().map_err(|_| "CSL_MISSING_RESOURCE")?.join("runtime/render.lua");
+            return research_core::csl_host::render(&root, &worker, &job, &args["request"]);
+        }
+        if op == "localLibrary.csl.saveNew" {
+            use tauri_plugin_dialog::DialogExt;
+            let name = research_core::csl_host::file_name(&args)?;
+            let chosen = journal_handle.dialog().file()
+                .set_title(format!("选择目录以新建 {name}（不覆盖同名文件）")).blocking_pick_folder();
+            let Some(chosen) = chosen else { return Ok(Value::Bool(false)); };
+            let directory = chosen.into_path().map_err(|_| "CSL_UNSAFE_PATH")?;
+            return research_core::csl_host::save_new(&directory, &args);
+        }
         if op==note_metadata_ipc::OP {
             return Ok(note_metadata_ipc::bounded_status(core.call(&op,args)));
         }
@@ -318,6 +353,12 @@ async fn export_file(window:tauri::WebviewWindow,path: String, content: Vec<u8>,
 #[tauri::command]
 fn desktop_command(window:tauri::WebviewWindow,command: String, app: tauri::AppHandle) -> Result<(), String> {
     if window.label()!="main" {return Err("请从主窗口执行应用菜单操作。".into());}
+    if command == "tools.mcp-access" {
+        return mcp_review::show(&window, &app);
+    }
+    if command == "tools.mcp-revoke" {
+        return mcp_review::revoke(&window, &app);
+    }
     desktop_menu::run(&app, &command)
 }
 
@@ -327,6 +368,7 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            app.manage(research_core::McpGate::default());
             let override_root=std::env::var_os("RWB_DATA_DIR").map(PathBuf::from);
             let bootstrap=match override_root.clone() {Some(path)=>path,None=>research_core::application_data_root().map_err(std::io::Error::other)?};
             let mut registry=research_core::WorkspaceRegistry::open(bootstrap.clone()).map_err(std::io::Error::other)?;
@@ -351,6 +393,9 @@ fn main() {
                 if let Ok(mut readers)=state.note_readers.lock() {readers.close(window.label());};
             }
             if window.label()=="main" {
+                if matches!(event, tauri::WindowEvent::Destroyed | tauri::WindowEvent::CloseRequested { .. }) {
+                    window.state::<research_core::McpGate>().revoke();
+                }
                 if let tauri::WindowEvent::CloseRequested {api,..}=event {
                     api.prevent_close();
                     let _=window.emit("desktop-command",serde_json::json!({"command":"file.exit","handledNatively":false}));

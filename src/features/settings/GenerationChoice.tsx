@@ -11,6 +11,7 @@ import {
   reasoningChoices,
 } from "./generation-model";
 import "./generation-choice.css";
+import { modelDirectoryLabel } from "../../shared/agent-connection-display";
 
 /** Concrete display values are separate from saved defaults and temporary selections. */
 export default function GenerationChoice({ option, value = {}, defaults = {}, resolved, onChange, disabled = false, compact = false }: {
@@ -54,7 +55,7 @@ export default function GenerationChoice({ option, value = {}, defaults = {}, re
           <option value={model}>{model}{option?.defaultModel === model ? "" : "（待核验）"}</option>}
         {models.map((entry) => {
           const name = String(entry.model || entry.id || entry.modelId || "");
-          return name ? <option key={name} value={name}>{entry.displayName || entry.name || name}</option> : null;
+          return name ? <option key={name} value={name}>{modelDirectoryLabel(entry, name)}</option> : null;
         })}
       </select>
     </label>

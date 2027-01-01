@@ -21,6 +21,15 @@ mod research_state;
 mod knowledge;
 mod journals;
 mod library_order;
+mod local_library;
+mod local_capture;
+mod mcp_readonly;
+pub use mcp_readonly::{is_mcp_command, McpGate};
+mod library_migration;
+#[path = "../../../runtime/csl_host.rs"]
+pub mod csl_host;
+#[cfg(test)]
+mod local_library_integration_tests;
 #[cfg(test)]
 mod knowledge_tests;
 mod metadata;
@@ -67,6 +76,15 @@ mod reading_zotero;
 mod note_sync;
 mod note_projection;
 mod backup_restore;
+mod sqlite_snapshot_target;
+#[cfg(test)]
+mod sqlite_snapshot_target_tests;
+#[cfg(test)]
+mod longpath_backup_tests;
+#[cfg(test)]
+mod longpath_test_fixture;
+#[cfg(test)]
+mod longpath_manifest_tests;
 mod local_lifecycle;
 mod projects;
 mod model_runs;
@@ -121,7 +139,7 @@ use std::{
 };
 
 pub type CoreResult<T> = Result<T, String>;
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Keep the historical data directory stable across application and database versions.
 pub fn development_default_root() -> Option<PathBuf> {
@@ -236,7 +254,9 @@ fn initialize_wal(db: &Connection) -> CoreResult<()> {
 /// A module schema may only contain `CREATE TABLE|VIRTUAL TABLE|INDEX|TRIGGER IF NOT EXISTS`
 /// statements for names no other module uses, one statement per line. Columns added later
 /// to a table that has already shipped go into `ADDED_COLUMNS`.
-const MODULE_SCHEMAS: [&str; 13] = [
+const MODULE_SCHEMAS: [&str; 15] = [
+    local_capture::SCHEMA,
+    local_library::SCHEMA,
     context::SCHEMA,
     diagnostics::SCHEMA,
     providers::SCHEMA,
@@ -255,7 +275,10 @@ const MODULE_SCHEMAS: [&str; 13] = [
 /// single Core operation runs.
 const CANCEL_MARK_LIFETIME: std::time::Duration = std::time::Duration::from_secs(3600);
 type ModuleOps = fn(&Core, &str, &Value) -> Option<CoreResult<Value>>;
-const MODULE_OPS: [ModuleOps; 26] = [
+const MODULE_OPS: [ModuleOps; 29] = [
+    Core::local_capture_ops,
+    Core::local_library_ops,
+    Core::library_migration_ops,
     Core::native_agent_ops,
     Core::context_ops,
     Core::context_analysis_ops,
@@ -333,11 +356,12 @@ fn schema_complete(db: &Connection) -> CoreResult<bool> {
             return Ok(false);
         }
     }
-    Ok(model_runs::schema_complete(db)? && skills::schema_complete(db)? && project_knowledge::schema_complete(db)? && journal_club::schema_complete(db)? && journal_club_figures::schema_complete(db)?)
+    Ok(local_capture::schema_complete(db)? && local_library::schema_complete(db)? && model_runs::schema_complete(db)? && skills::schema_complete(db)? && project_knowledge::schema_complete(db)? && journal_club::schema_complete(db)? && journal_club_figures::schema_complete(db)?)
 }
 pub(crate) fn retained_managed_trees(db: &Connection) -> CoreResult<Vec<managed_files::ManagedTreeRef>> {
     let mut trees = skills::retained_trees(db)?;
     trees.extend(project_knowledge::retained_trees(db)?);
+    trees.extend(local_capture::retained_trees(db)?);
     trees.extend(journal_club_figures::retained_trees(db)?);
     Ok(trees)
 }
@@ -402,14 +426,15 @@ impl Core {
                 let directory=paths.backups_dir.join(id("pre-migration"));
                 fs::create_dir_all(&directory).map_err(|e|err("迁移前备份目录",e))?;
                 let target=directory.join("workbench.sqlite");
-                db.execute("VACUUM INTO ?1",[target.to_string_lossy().as_ref()]).map_err(|e|err("迁移前备份",e))?;
-                let snapshot=Connection::open(&target).map_err(|e|err("迁移前备份核验",e))?;
+                let filename=sqlite_snapshot_target::target(&target).map_err(|e|err("迁移前备份",e))?;
+                db.execute("VACUUM INTO ?1",[filename.as_str()]).map_err(|e|err("迁移前备份",e))?;
+                let snapshot=Connection::open_with_flags(&filename,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY|rusqlite::OpenFlags::SQLITE_OPEN_URI).map_err(|e|err("迁移前备份核验",e))?;
                 let check:String=snapshot.query_row("PRAGMA integrity_check",[],|r|r.get(0)).map_err(|e|err("迁移前备份核验",e))?;
                 if check!="ok"{return Err(format!("迁移前备份核验失败（{check}），数据库未修改"));}
                 let snapshot_schema:i64=snapshot.query_row("PRAGMA user_version",[],|r|r.get(0)).map_err(|e|err("迁移前备份版本",e))?;
                 note_projection::backup_files(&paths.notes(), &snapshot, &directory)?;
                 let managed = managed_files::backup_trees(&paths.vault_dir, &directory, &retained_managed_trees(&snapshot)?)?;
-                fs::write(directory.join("manifest.json"),json!({"version":1,"schemaVersion":snapshot_schema,"workspaceId":archived_identity.clone().unwrap_or_else(||workspace_id(&root)),"observedSchemaVersionAtOpen":schema,"createdAt":now(),"integrity":check,"reason":"pre-migration","pdfCopied":false,"contents":["workbench.sqlite","notes","original-markdown","managed"],"managedFiles":managed,"notesAuthority":"sqlite-snapshot","originalMarkdownPreserved":true}).to_string()).map_err(|e|err("迁移前备份清单",e))?;
+                fs::write(directory.join("manifest.json"),json!({"version":1,"schemaVersion":snapshot_schema,"workspaceId":archived_identity.clone().unwrap_or_else(||workspace_id(&root)),"observedSchemaVersionAtOpen":schema,"createdAt":now(),"integrity":check,"reason":"pre-migration","pdfCopied":crate::managed_files::includes_library_pdf(&managed),"contents":["workbench.sqlite","notes","original-markdown","managed"],"managedFiles":managed,"notesAuthority":"sqlite-snapshot","originalMarkdownPreserved":true}).to_string()).map_err(|e|err("迁移前备份清单",e))?;
             }
             let tx=db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|e|err("数据库迁移锁",e))?;
             let current:i64=tx.query_row("PRAGMA user_version",[],|r|r.get(0)).map_err(|e|err("迁移版本复核",e))?;
@@ -702,7 +727,8 @@ impl Core {
         }
         let mut db = self.db.lock().map_err(|_| "SQLite 锁失效".to_string())?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|e| err("论文事务", e))?;
-        let existing:Option<(String,String,String,String)>=tx.query_row("SELECT id,metadata,zotero_key,doi FROM papers WHERE (doi!='' AND doi=?1) OR (zotero_key!='' AND zotero_key=?2) OR (normalized_title!='' AND normalized_title=?3 AND (doi='' OR ?1='') AND id NOT LIKE 'local-pdf-%') ORDER BY CASE WHEN zotero_key!='' AND zotero_key=?2 THEN 0 WHEN doi!='' AND doi=?1 THEN 1 ELSE 2 END LIMIT 1",params![doi,key,norm],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional().map_err(|e|err("论文身份查询",e))?;
+        // Local-library ownership is source-bound; legacy DOI/title matching must skip it.
+        let existing:Option<(String,String,String,String)>=tx.query_row("SELECT id,metadata,zotero_key,doi FROM papers WHERE NOT EXISTS(SELECT 1 FROM library_records lr WHERE lr.paper_id=papers.id) AND ((doi!='' AND doi=?1) OR (zotero_key!='' AND zotero_key=?2) OR (normalized_title!='' AND normalized_title=?3 AND (doi='' OR ?1='') AND id NOT LIKE 'local-pdf-%')) ORDER BY CASE WHEN zotero_key!='' AND zotero_key=?2 THEN 0 WHEN doi!='' AND doi=?1 THEN 1 ELSE 2 END LIMIT 1",params![doi,key,norm],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional().map_err(|e|err("论文身份查询",e))?;
         if let Some((_, stored, sql_key, sql_doi)) = &existing {
             let old = serde_json::from_str::<Value>(stored).map_err(|e| err("已有论文JSON", e))?;
             metadata::merge_metadata(&mut p, &old, sql_key, sql_doi);
@@ -854,6 +880,7 @@ impl Core {
         let mut attachment = Value::Null;
         let mut chosen_by = json!("path");
         let requested_path = text(args, "path");
+        if !paper_id.is_empty() && !requested_path.is_empty() && self.local_capture_owns_paper(&paper_id)? { return Err("本地库附件必须通过精确附件身份读取，不能用路径重绑".into()); }
         let zotero_paper = !paper_id.is_empty() && (paper_id.starts_with("zotero-") || !text(&self.paper(&paper_id)?, "key").is_empty());
         if zotero_paper && !requested_path.is_empty() && attachment_key.is_empty() {
             return Err("PDF读取：Zotero 文献的文件必须同时指定附件身份，请从文献详情中选择附件。".into());
@@ -898,6 +925,7 @@ impl Core {
             return Err("PDF读取：文件头不是有效PDF".into());
         }
         let sha256=hash(&bytes);
+        if attachment_key.starts_with("rwb-local-") && text(&attachment,"sha256") != sha256 { return Err("受管附件内容已变化，旧版本不会重绑".into()); }
         let expected = if !text(args, "expectedSha256").is_empty() { text(args, "expectedSha256") } else { text(&args["sourceSnapshot"], "contentSha256") };
         if !expected.is_empty() {
             if expected.len() != 64 || !expected.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -1112,9 +1140,10 @@ impl Core {
         let dir = self.paths.backups_dir.join(id("backup"));
         fs::create_dir_all(dir.join("notes")).map_err(|e| err("备份", e))?;
         let path = dir.join("workbench.sqlite");
-        db.execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()])
+        let filename = sqlite_snapshot_target::target(&path).map_err(|e| err("数据库备份", e))?;
+        db.execute("VACUUM INTO ?1", [filename.as_str()])
             .map_err(|e| err("数据库备份", e))?;
-        let backup_db = Connection::open(&path).map_err(|e| err("备份核验", e))?;
+        let backup_db = Connection::open_with_flags(&filename, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI).map_err(|e| err("备份核验", e))?;
         let integrity: String = backup_db
             .query_row("PRAGMA integrity_check", [], |r| r.get(0))
             .map_err(|e| err("备份核验", e))?;
@@ -1123,8 +1152,8 @@ impl Core {
         }
         note_projection::backup_files(&self.paths.notes(), &backup_db, &dir)?;
         let managed = managed_files::backup_trees(&self.paths.vault_dir, &dir, &retained_managed_trees(&backup_db)?)?;
-        fs::write(dir.join("manifest.json"),json!({"version":1,"schemaVersion":SCHEMA_VERSION,"workspaceId":workspace_id(&self.root),"createdAt":now(),"integrity":integrity,"pdfCopied":false,"contents":["workbench.sqlite","notes","original-markdown","managed"],"managedFiles":managed,"notesAuthority":"sqlite-snapshot"}).to_string()).map_err(|e|err("备份清单",e))?;
-        Ok(json!({"path":dir,"integrity":integrity,"pdfCopied":false,"managedFiles":managed}))
+        fs::write(dir.join("manifest.json"),json!({"version":1,"schemaVersion":SCHEMA_VERSION,"workspaceId":workspace_id(&self.root),"createdAt":now(),"integrity":integrity,"pdfCopied":crate::managed_files::includes_library_pdf(&managed),"contents":["workbench.sqlite","notes","original-markdown","managed"],"managedFiles":managed,"notesAuthority":"sqlite-snapshot"}).to_string()).map_err(|e|err("备份清单",e))?;
+        Ok(json!({"path":dir,"integrity":integrity,"pdfCopied":crate::managed_files::includes_library_pdf(&managed),"managedFiles":managed}))
     }
     fn backup_list(&self) -> CoreResult<Value> {
         let mut items = Vec::new();

@@ -275,7 +275,7 @@ export function Toast({
   onClose: () => void;
   duration?: number;
 }) {
-  return <ActionFeedback message={message} kind={duration <= 0 ? "attention" : undefined} onDismiss={onClose} />;
+  return <ActionFeedback message={message} persistent={duration <= 0} onDismiss={onClose} />;
 }
 
 export function Dialog({

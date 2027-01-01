@@ -1,0 +1,18 @@
+{
+  "high": [
+    "Synthetic Evidence Journal"
+  ],
+  "medium": [
+    "Synthetic Methods Journal"
+  ],
+  "additional": [
+    "Synthetic Additional Journal"
+  ],
+  "selection_policy": {
+    "minimum_core_included_a": 2
+  },
+  "expanded_pool": [
+    "Synthetic Extended Journal"
+  ],
+  "usage_note": "Synthetic preference tiers for deterministic scoring tests only."
+}

@@ -84,8 +84,8 @@
 .agent-panel .message-body { font-size: var(--text-base); line-height: 1.7; }
 .agent-panel .message p { font-size: inherit; }
 .agent-panel .answer-actions { border-top: 0; padding-top: 2px; gap: 4px; }
-.agent-panel .answer-actions button { border-color: transparent; background: transparent; color: var(--muted); }
-.agent-panel .answer-actions button:hover { background: var(--active); color: var(--text); }
+.agent-panel .answer-actions > button { border-color: transparent; background: transparent; color: var(--muted); }
+.agent-panel .answer-actions > button:hover { background: var(--active); color: var(--text); }
 .agent-panel .answer-actions .answer-zotero-save { color: var(--accent); }
 .agent-panel .answer-actions .answer-workbench-save { color: var(--accent); }
 .agent-answer-history { align-self: flex-start; }

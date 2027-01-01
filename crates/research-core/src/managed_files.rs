@@ -342,7 +342,7 @@ pub(crate) fn publish_immutable(staging: &Path, destination: &Path, manifest: &T
 fn unique_refs(refs: &[ManagedTreeRef]) -> CoreResult<Vec<ManagedTreeRef>> {
     let mut unique = BTreeMap::<String, ManagedTreeRef>::new();
     for item in refs {
-        if !matches!(item.domain.as_str(), "skills" | "projects" | "journal-club") || item.owner_id.is_empty() || item.version.is_empty() { return Err("受管包来源身份无效。".into()); }
+        if !matches!(item.domain.as_str(), "skills" | "projects" | "journal-club" | "library") || item.owner_id.is_empty() || item.version.is_empty() { return Err("受管包来源身份无效。".into()); }
         safe_relative_path(&item.relative_root)?;
         if !item.relative_root.starts_with(&(item.domain.clone() + "/")) { return Err("受管包目录与领域身份不同。".into()); }
         item.manifest.validate()?;
@@ -352,6 +352,10 @@ fn unique_refs(refs: &[ManagedTreeRef]) -> CoreResult<Vec<ManagedTreeRef>> {
         } else { unique.insert(key, item.clone()); }
     }
     Ok(unique.into_values().collect())
+}
+
+pub(crate) fn includes_library_pdf(managed: &Value) -> bool {
+    managed["trees"].as_array().is_some_and(|trees| trees.iter().any(|tree| tree["domain"] == "library"))
 }
 
 pub(crate) fn backup_trees(vault: &Path, directory: &Path, refs: &[ManagedTreeRef]) -> CoreResult<Value> {

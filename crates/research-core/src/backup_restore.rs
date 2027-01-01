@@ -101,23 +101,54 @@ fn integrity(db: &Connection) -> CoreResult<()> {
     Ok(())
 }
 
+fn locked_snapshot_path(path: &Path) -> bool {
+    path.components().any(|component| match component {
+        std::path::Component::Normal(name) => name.to_string_lossy().to_ascii_lowercase().starts_with("before-restore-locked-"),
+        _ => false,
+    })
+}
+
+fn requested_locked_snapshot_path(requested: &Path, backups: &Path, allowed: &Path) -> bool {
+    if let Ok(relative)=requested.strip_prefix(backups).or_else(|_|requested.strip_prefix(allowed)) {
+        return locked_snapshot_path(relative);
+    }
+    // Choose the earliest alias of the backups root so `locked/..` remains in the suffix.
+    for prefix in requested.ancestors().collect::<Vec<_>>().into_iter().rev() {
+        if prefix.canonicalize().ok().as_deref()==Some(allowed) {
+            return requested.strip_prefix(prefix).is_ok_and(locked_snapshot_path);
+        }
+    }
+    false
+}
+
 impl Core {
     pub(crate) fn backup_restore(&self,args:&Value) -> CoreResult<Value> {
         if args["confirmed"]!=true {return Err("恢复会用备份替换当前工作站数据；需明确确认 confirmed:true".into());}
-        let dir=PathBuf::from(text(args,"path")).canonicalize().map_err(|error|err("恢复备份目录",error))?;
+        let requested=PathBuf::from(text(args,"path"));
+        let dir=requested.canonicalize().map_err(|error|err("恢复备份目录",error))?;
         let allowed=self.paths.backups_dir.canonicalize().map_err(|error|err("恢复目录",error))?;
         if dir==allowed || !dir.starts_with(&allowed) {return Err("只允许恢复当前工作站备份列表中的目录".into());}
-        let source=Connection::open_with_flags(dir.join("workbench.sqlite"),OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error|err("恢复来源",error))?;
+        // The reserved format also applies to descendants and aliases of an unfinished snapshot.
+        let locked_snapshot=requested_locked_snapshot_path(&requested,&self.paths.backups_dir,&allowed)
+            || locked_snapshot_path(dir.strip_prefix(&allowed).map_err(|error|err("恢复目录",error))?);
+        let source_filename=crate::sqlite_snapshot_target::target(&dir.join("workbench.sqlite")).map_err(|error|err("恢复来源",error))?;
+        let source=Connection::open_with_flags(&source_filename,OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_URI).map_err(|error|err("恢复来源",error))?;
         source.busy_timeout(Duration::from_millis(250)).map_err(|error|err("恢复来源锁",error))?;
         source.execute_batch("BEGIN").map_err(|error|err("恢复来源快照",error))?;
         integrity(&source)?;
         let version:i64=source.query_row("PRAGMA user_version",[],|row|row.get(0)).map_err(|error|err("恢复版本",error))?;
         if !(1..=SCHEMA_VERSION).contains(&version) {return Err("备份版本不兼容，当前数据未修改。".into());}
 
+        // Migration can recreate a missing table as empty. Check the same read snapshot first.
+        if version == SCHEMA_VERSION && !schema_complete(&source)? {
+            return Err("备份结构不完整或定义不符，当前数据未修改。".into());
+        }
+
         // Finish all schema and index changes in an isolated copy before touching
         // the current connection. The original backup is always opened read only.
         let stage=RestoreStage::create(&self.paths.cache_dir)?;
-        let mut staged=Connection::open(stage.database()).map_err(|error|err("恢复临时副本",error))?;
+        let staged_filename=crate::sqlite_snapshot_target::target(&stage.database()).map_err(|error|err("恢复临时副本",error))?;
+        let mut staged=Connection::open_with_flags(&staged_filename,OpenFlags::SQLITE_OPEN_READ_WRITE|OpenFlags::SQLITE_OPEN_CREATE|OpenFlags::SQLITE_OPEN_URI).map_err(|error|err("恢复临时副本",error))?;
         staged.busy_timeout(Duration::from_millis(250)).map_err(|error|err("恢复临时锁",error))?;
         copy_database(&source,&mut staged,Duration::from_secs(15))?;
         drop(source);
@@ -152,9 +183,17 @@ impl Core {
         let manifest_path=dir.join("manifest.json");
         let manifest:Value=match fs::read(&manifest_path) {
             Ok(bytes)=>serde_json::from_slice(&bytes).map_err(|error|err("恢复备份清单",error))?,
-            Err(error) if error.kind()==std::io::ErrorKind::NotFound && trees.is_empty()=>Value::Null,
+            Err(error) if error.kind()==std::io::ErrorKind::NotFound && trees.is_empty() && !locked_snapshot=>Value::Null,
             Err(error)=>return Err(err("恢复备份清单",error)),
         };
+        if locked_snapshot && (!manifest.is_object() || manifest["version"]!=1 || manifest["schemaVersion"]!=version
+            || manifest["integrity"]!="ok" || manifest["restoreDestinationLocked"]!=true
+            || manifest["notesAuthority"]!="sqlite-snapshot"
+            || !manifest["workspaceId"].as_str().is_some_and(crate::workspaces::valid_workspace_id)
+            || manifest["managedFiles"]["formatVersion"]!=1 || manifest["managedFiles"]["verified"]!=true
+            || !manifest["managedFiles"]["trees"].is_array()) {
+            return Err("恢复前锁定快照清单缺失、无效或未完成，当前数据未修改。".into());
+        }
         if !manifest.is_null() && (manifest["version"]!=1 || manifest["schemaVersion"]!=version) {
             return Err("备份清单格式或数据库版本不一致，当前数据未修改。".into());
         }
@@ -176,8 +215,8 @@ impl Core {
             self.journal_activity_guard(&db)?;
         }
         let before=self.backup()?;
-        let before_path=PathBuf::from(text(&before,"path"));
-        let prepared=(|| -> CoreResult<(Vec<String>,String,Value)> {
+        let initial_before_path=PathBuf::from(text(&before,"path"));
+        let prepared=(|| -> CoreResult<(Vec<String>,String,Value,PathBuf)> {
             #[cfg(test)] test_phase("before_destination_lock");
             let mut db = self.db.lock().map_err(|_| "SQLite锁失效".to_string())?;
             let journal: String = db.query_row("PRAGMA journal_mode", [], |row| row.get(0)).map_err(|error| err("恢复日志模式", error))?;
@@ -194,8 +233,15 @@ impl Core {
             self.model_pending_guard()?;
             if !self.active_model_runs.lock().map_err(|_|"模块任务活动锁失效")?.is_empty() {return Err("仍有运行中的任务，请先停止后恢复；当前数据未修改。".into());}
             #[cfg(test)] test_phase("destination_locked");
+            // Preserve the first valid backup. Publish a separate complete snapshot after locking.
+            let before_path=self.paths.backups_dir.join(id("before-restore-locked"));
+            fs::create_dir(&before_path).map_err(|error|err("恢复前锁定快照目录",error))?;
+            #[cfg(test)] test_phase("locked_snapshot_directory_created");
             {
-                let mut snapshot = Connection::open(before_path.join("workbench.sqlite")).map_err(|error| err("恢复前锁定快照", error))?;
+                let snapshot_path=before_path.join("workbench.sqlite");
+                let snapshot_filename=crate::sqlite_snapshot_target::target(&snapshot_path).map_err(|error|err("恢复前锁定快照",error))?;
+                fs::OpenOptions::new().write(true).create_new(true).open(&snapshot_path).map_err(|error|err("恢复前独立快照文件",error))?;
+                let mut snapshot = Connection::open_with_flags(&snapshot_filename,OpenFlags::SQLITE_OPEN_READ_WRITE|OpenFlags::SQLITE_OPEN_URI).map_err(|error| err("恢复前锁定快照", error))?;
                 {
                     let refresh = Backup::new(&current, &mut snapshot).map_err(|error| err("恢复前锁定快照", error))?;
                     copy_to_completion(&refresh, "恢复前锁定快照")?;
@@ -205,7 +251,7 @@ impl Core {
                 note_projection::backup_files(&self.paths.notes(), &snapshot, &before_path)?;
                 let managed = crate::managed_files::backup_trees(&self.paths.vault_dir, &before_path, &crate::retained_managed_trees(&snapshot)?)?;
                 let current_identity=crate::workspaces::archived_workspace_id(&snapshot)?.unwrap_or_else(||crate::workspace_id(&self.root));
-                fs::write(before_path.join("manifest.json"), json!({"version":1,"schemaVersion":SCHEMA_VERSION,"workspaceId":current_identity,"createdAt":now(),"integrity":snapshot_integrity,"pdfCopied":false,"contents":["workbench.sqlite","notes","original-markdown","managed"],"managedFiles":managed,"notesAuthority":"sqlite-snapshot","restoreDestinationLocked":true}).to_string()).map_err(|error| err("恢复前锁定快照清单", error))?;
+                crate::workspaces::atomic_json(&before_path.join("manifest.json"), &json!({"version":1,"schemaVersion":SCHEMA_VERSION,"workspaceId":current_identity,"createdAt":now(),"integrity":snapshot_integrity,"pdfCopied":crate::managed_files::includes_library_pdf(&managed),"contents":["workbench.sqlite","notes","original-markdown","managed"],"managedFiles":managed,"notesAuthority":"sqlite-snapshot","restoreDestinationLocked":true,"initialBeforeRestoreBackup":initial_before_path})).map_err(|error| err("恢复前锁定快照清单", error))?;
             }
             #[cfg(test)] test_phase("locked_snapshot_saved");
             // Backup permits reads/writes on its distinct source connection. This transaction
@@ -240,7 +286,7 @@ impl Core {
             drop(copy);
             drop(db);
             #[cfg(test)] test_phase("database_restored");
-            Ok((note_ids, "ok".to_string(), managed))
+            Ok((note_ids, "ok".to_string(), managed, before_path))
         })()?;
         drop(staged);
         drop(stage);
@@ -250,7 +296,7 @@ impl Core {
             self.project_note(note_id).unwrap_or_else(|message| json!({"noteId":note_id,"status":"failed","message":message,"retryable":true,"localSaved":true}))
         }).collect();
         let pending = projections.iter().any(|projection| !matches!(projection["status"].as_str(), Some("saved" | "deleted")));
-        Ok(json!({"status":"restored","databaseRestored":true,"workspaceId":workspace,"sourceSchemaVersion":version,"schemaVersion":SCHEMA_VERSION,"managedFiles":prepared.2,"markdown":{"status":if pending{"pending"}else{"saved"},"issues":projections.iter().filter(|item|item["status"]!="saved").collect::<Vec<_>>()},"path":dir,"beforeRestoreBackup":before_path,"integrity":prepared.1,"refreshWorkspace":true,"localSaved":true,"projection":{"status":if pending{"pending"}else{"saved"},"retryable":pending,"items":projections},"warning":if pending{Some("数据库已恢复；部分笔记文件需要重试或处理独立修改，恢复前备份已保留。")}else{None}}))
+        Ok(json!({"status":"restored","databaseRestored":true,"workspaceId":workspace,"sourceSchemaVersion":version,"schemaVersion":SCHEMA_VERSION,"managedFiles":prepared.2,"markdown":{"status":if pending{"pending"}else{"saved"},"issues":projections.iter().filter(|item|item["status"]!="saved").collect::<Vec<_>>()},"path":dir,"beforeRestoreBackup":prepared.3,"initialBeforeRestoreBackup":initial_before_path,"integrity":prepared.1,"refreshWorkspace":true,"localSaved":true,"projection":{"status":if pending{"pending"}else{"saved"},"retryable":pending,"items":projections},"warning":if pending{Some("数据库已恢复；部分笔记文件需要重试或处理独立修改，恢复前备份已保留。")}else{None}}))
     }
 }
 

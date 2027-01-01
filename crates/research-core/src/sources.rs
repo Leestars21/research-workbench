@@ -259,7 +259,10 @@ impl Core {
         zotero::file_facts(path, &mut facts);
         let same_facts = previous["bytes"] == facts["bytes"]
             && previous["fileModifiedAt"] == facts["fileModifiedAt"];
-        let sha256 = if !force
+        // A managed copy must match its bound digest even when file metadata is unchanged.
+        let managed = key.starts_with("rwb-local-");
+        let sha256 = if !managed
+            && !force
             && same_facts
             && valid_sha256(text(&previous, "sha256"))
             && previous["sourceStatus"] == "current"
@@ -289,6 +292,10 @@ impl Core {
             }
             hash(&bytes)
         };
+        if managed && text(attachment, "sha256") != sha256 {
+            self.source_mark(paper_id, key, "unavailable")?;
+            return Err("受管附件内容已变化，旧版本不会重绑".into());
+        }
         let old_sha = text(&previous, "sha256");
         let changed = (!old_sha.is_empty() && old_sha != sha256)
             || (!expected.is_empty() && expected != sha256);

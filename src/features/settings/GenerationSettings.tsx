@@ -19,14 +19,14 @@ import {
 } from "./generation-model";
 
 type Scope = "shared" | GenerationFunction;
-type Props = { settings: Row; onChange: (key: string, value: Row) => void; connectionKey: string };
+type Props = { settings: Row; onChange: (key: string, value: Row) => void; connectionKey: string; directoryRevision?: number; onRefreshAgentModels?: (agentKind: "codex" | "claude-code") => Promise<Row | undefined> };
 const scopeLabels: Record<Scope, string> = {
   shared: "通用设置", agent: "连续问答", summary: "AI 总结", translate: "划词翻译",
   research: "文献调研与综述", extraction: "AI 字段提取", skill: "科研 Skills",
 };
 
 /** Preferences share the task selector; saving them never starts a model request. */
-export default function GenerationSettings({ settings, onChange, connectionKey }: Props) {
+export default function GenerationSettings({ settings, onChange, connectionKey, directoryRevision, onRefreshAgentModels }: Props) {
   const [scope, setScope] = useState<Scope>("shared");
   const [agent, setAgent] = useState<Row>({});
   const [providers, setProviders] = useState<Row[]>([]);
@@ -66,7 +66,7 @@ export default function GenerationSettings({ settings, onChange, connectionKey }
   };
   const validation = generationProblem(generationConfig(current));
 
-  useEffect(() => { guard.current.cancel(); setProblem(""); setLoading(false); }, [scope]);
+  useEffect(() => { guard.current.cancel(); setProblem(""); setLoading(false); return () => guard.current.cancel(); }, [scope, connectionKey, agentKind]);
   useEffect(() => {
     const ticket = connectionGuard.current.next();
     Promise.allSettled([call("agent.state"), call("providers.list")]).then(results => {
@@ -75,7 +75,7 @@ export default function GenerationSettings({ settings, onChange, connectionKey }
       if (results[1].status === "fulfilled") setProviders(results[1].value?.items || []);
     });
     return () => connectionGuard.current.cancel();
-  }, [connectionKey, agentKind]);
+  }, [connectionKey, agentKind, directoryRevision]);
 
   function changeConfig(next: GenerationConfig) {
     if (scope === "shared") onChange(agentGenerationPreferencesKey, setAgentGenerationDefaults(settings, agentKind, next));
@@ -96,9 +96,9 @@ export default function GenerationSettings({ settings, onChange, connectionKey }
         const result = await call("providers.models", { id: selectedProvider.id });
         if (guard.current.isCurrent(ticket)) setDiscovery(result);
       } else {
-        await call("agent.models");
-        const state = await call("agent.state");
-        if (guard.current.isCurrent(ticket)) setAgent(state || {});
+        if (!onRefreshAgentModels) throw Error("当前窗口未提供共享模型目录刷新入口；所选模型 ID 保持原样。");
+        const state = await onRefreshAgentModels(agentKind);
+        if (state && guard.current.isCurrent(ticket)) setAgent(state);
       }
     } catch (error) {
       if (guard.current.isCurrent(ticket)) setProblem(errorText(error));

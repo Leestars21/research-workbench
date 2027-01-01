@@ -1,6 +1,7 @@
 import type { Row } from "../../shared/api";
 export type AgentOperation = {
   id: string;
+  feedbackScope: string;
   /** `model`: a request made through `host.models`, reported by its caller, not in the chat. */
   purpose: "normal" | "skill" | "model";
   adapter: string;
@@ -13,6 +14,11 @@ export type AgentOperation = {
   pendingSize: number;
   overflow: boolean;
   text: string;
+  retryOffset?: number;
+  retryPending?: boolean;
+  retryStarted?: string | true;
+  answerItemId?: string;
+  retiredItems?: Set<string>;
   seenEvents: Set<string>;
 };
 export function agentEventIdentity(event: Row) {
@@ -39,13 +45,39 @@ export function scopedAgentEvent(event: Row) {
 function incrementalAgentEvent(event: Row) {
   return ["delta", "progress", "reasoning", "reasoning/delta", "approval", "item"].includes(event.kind);
 }
+export function isAgentRetry(event: Row) {
+  return event.kind === "error" && (event.willRetry === true || event.params?.willRetry === true);
+}
+
+export function unscopedAgentFailure(event: Row) {
+  const identity = agentEventIdentity(event);
+  return event.kind === "error" && !isAgentRetry(event) && !identity.operationId && !identity.threadId && !identity.turnId;
+}
+
+/** Called only after the gate accepts an event, including buffered replay. */
+export function retryState(owner: AgentOperation, event: Row): boolean | undefined {
+  if (owner.cancelRequested || owner.outputClosed || event.kind === "completed") return false;
+  if (event.kind === "error") return isAgentRetry(event);
+  if (event.kind === "delta" && (event.text || event.delta || event.params?.delta)) return false;
+  if (event.kind === "item" && event.method === "item/completed" &&
+      event.params?.item?.type === "agentMessage" && event.params.item.text) return false;
+  if (event.kind === "reasoning/delta" && (event.summary || event.params?.delta)) return false;
+}
+
+export function retryVisible(retry: AgentOperation | undefined, current: AgentOperation | undefined,
+  scope: string, messageOperation: string | undefined, busy: boolean) {
+  return Boolean(busy && retry && retry === current && retry.feedbackScope === scope &&
+    retry.id === messageOperation && !retry.cancelRequested && !retry.outputClosed);
+}
+
 export class AgentOperationGate {
   owner: AgentOperation | undefined;
-  begin(id: string, purpose: AgentOperation["purpose"], adapter: string) {
+  begin(id: string, purpose: AgentOperation["purpose"], adapter: string, feedbackScope = "") {
     if (this.owner) return;
     return (this.owner = {
       id,
       purpose,
+      feedbackScope,
       adapter,
       stage: "preparing",
       cancelRequested: false,
@@ -151,4 +183,89 @@ export class AgentOperationGate {
     this.owner = undefined;
     return true;
   }
+}
+
+const stringId = (value: unknown) => typeof value === "string" && value ? value : undefined;
+const nonempty = (...values: unknown[]): string | undefined => values.find((value): value is string => typeof value === "string" && value.length > 0);
+const rejected = () => ({ accepted: false });
+
+export function reduceAgentEvent(owner: AgentOperation, event: Row): { accepted: boolean; text?: string; retry?: boolean } {
+  // Cancellation/freeze/release already clear the UI retry owner explicitly.
+  if (owner.cancelRequested || owner.outputClosed)
+    return event.kind === "completed" ? { accepted: true, retry: false } : rejected();
+  const item = event.kind === "item" ? event.params?.item : undefined;
+  const explicitId = stringId(item?.id) || stringId(event.params?.itemId) || stringId(event.itemId);
+  // Apply this to all event kinds, not only text: stale errors and activity are stale too.
+  if (explicitId && owner.retiredItems?.has(explicitId)) return rejected();
+  const answerItem = item?.type === "agentMessage" ? item : undefined;
+  const started = answerItem && event.method === "item/started";
+  const snapshot = answerItem && event.method === "item/completed" ? nonempty(item.text) : undefined;
+  const delta = event.kind === "delta" ? nonempty(event.text, event.delta, event.params?.delta) : undefined;
+  const boundaryId = typeof owner.retryStarted === "string" ? owner.retryStarted : undefined;
+  if ((started || snapshot || delta) && owner.retryPending && boundaryId && explicitId && explicitId !== boundaryId)
+    return rejected();
+
+  if (event.kind === "error") {
+    const retry = event.willRetry === true || event.params?.willRetry === true;
+    if (retry) {
+      owner.retryOffset = owner.text.length;
+      owner.retryStarted = undefined;
+      owner.retryPending = true;
+    } else owner.retryPending = false;
+    return { accepted: true, retry };
+  }
+  if (event.kind === "completed") {
+    owner.retryPending = false;
+    return { accepted: true, retry: false };
+  }
+
+  if (started) {
+    if (!explicitId) return { accepted: true }; // Missing identity cannot assert restart.
+    if (owner.retryPending) {
+      if (owner.answerItemId && explicitId !== owner.answerItemId)
+        (owner.retiredItems ??= new Set()).add(owner.answerItemId);
+      owner.answerItemId = explicitId;
+      owner.retryStarted = explicitId;
+    } else {
+      // Identified resume left the prefix in canonical text. A delayed started
+      // packet with the same id cannot reinterpret that resume as a restart.
+      if (owner.retryOffset !== undefined && explicitId === owner.answerItemId) return rejected();
+      owner.answerItemId = explicitId;
+    }
+    return { accepted: true };
+  }
+  if (!snapshot && !delta) return { accepted: true };
+
+  const id = explicitId || boundaryId;
+  const changed = Boolean(id && owner.answerItemId && id !== owner.answerItemId);
+  // An old completion arriving after the retry notice is not evidence of
+  // recovery. Require a started boundary, same-item delta, or new-item id.
+  if (snapshot && owner.retryPending && !boundaryId &&
+      (!explicitId || explicitId === owner.answerItemId)) return rejected();
+  const fresh = owner.retryPending && (Boolean(boundaryId) || changed);
+  if (fresh) {
+    if (changed && owner.answerItemId) (owner.retiredItems ??= new Set()).add(owner.answerItemId);
+    owner.text = "";
+    owner.retryOffset = undefined;
+  }
+  if (snapshot) {
+    owner.text = snapshot;
+    owner.retryOffset = undefined;
+  } else owner.text += delta;
+  if (id) owner.answerItemId = id;
+
+  // Without identity/boundary, preserve canonical text and the isolated
+  // preview but leave retry visible; a transport-resume packet is ambiguous.
+  const recovered = !owner.retryPending || Boolean(id);
+  if (recovered) {
+    owner.retryPending = false;
+    owner.retryStarted = undefined;
+  }
+  return { accepted: true, text: owner.text.slice(owner.retryOffset ?? 0),
+    ...(recovered ? { retry: false } : {}) };
+}
+
+// Retain the original stream-test/public helper. App must not call both.
+export function agentAnswerUpdate(owner: AgentOperation, event: Row): string | undefined {
+  return reduceAgentEvent(owner, event).text;
 }

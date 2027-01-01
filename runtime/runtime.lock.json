@@ -1,0 +1,38 @@
+{
+  "texlua": "3978a7b7fa23048cc3963839e831841663ec698850926678a4319ff523c785a4",
+  "libraries": {
+    "luatex.dll": "cc5073cdb5918c644230a8cdc95cfd59f1405e1009f9b72cff40997add621ca6",
+    "lua53w64.dll": "05235236167ef9e40fc5c07ae632ff5a9d79ec332424001ca405d50b0fc0f894",
+    "kpathsealibw64.dll": "650ecf724eb2550d482e9c742115c9fe85040b731a2a92895c2e6dbcebc4fbde"
+  },
+  "modules": {
+    "citeproc-bibtex-data.lua": "5c58b27127a87c84896a254912b6b365c5996f0989cc13c840b2f6ef053bc3de",
+    "citeproc-bibtex.lua": "51aaf236a83b285007fea1e66af39a99b3287f6c858b99e3679c44701a1a4a79",
+    "citeproc-cli.lua": "fc34c84a9286b7808710a0b09c0ead41bb53d20a2c1a3b520aa9e2a3e584ea64",
+    "citeproc-context.lua": "7ecc490342b2e28df211926a137426f1d94f675c0e903eb46700effae9591e0e",
+    "citeproc-element.lua": "ba0896e46631cdd58afe0d96a955d99a83e5acd9544784616be9177b135a030c",
+    "citeproc-engine.lua": "12217b166bf29188cfdf63bdfda69bb39eceb8461e4e704bf933cae2a108dc51",
+    "citeproc-ir-node.lua": "8498b6ec8f26952e3309a0e1de9b79e876f5a7b145cf086b8e6904340f515f20",
+    "citeproc-latex-core.lua": "49e53826fbd66af9accb970498545c14d4e9d44be92ee9f0ba3b4a5e26b6be4b",
+    "citeproc-latex-parser.lua": "76819c4b07275350d024f543a04cc12e369776e91df71691290cf8042dd733cc",
+    "citeproc-latex.lua": "dc0b301a7add849c23626ec9df51482a0309e345d4a06b7bf204ca8a44872fa6",
+    "citeproc-lua.lua": "f2bced943434c97b61eaefa63f5d59908aa73481c0254e07bde31935cacd0c4e",
+    "citeproc-node-bibliography.lua": "8a6c23bc5e79fb796e872365fb2a503ca00b10a9c34a4ecde4ddac40d519f584",
+    "citeproc-node-choose.lua": "b2fa4475feb8b0c536aaaee7b60a51a14b8ea7774128fad56d0def6a805d50b8",
+    "citeproc-node-citation.lua": "3ccf1d14eeb4d100d6c075c52472b7daea823791d45452316518c31169d62329",
+    "citeproc-node-date.lua": "0635f10b24dc0fe9e6791fdd52daa8916a663e911ae82a513c4decba2faa8e49",
+    "citeproc-node-group.lua": "0be44aeaf54f7603f43560e980e168968f62ee2c427316e6695f533c0b5a1233",
+    "citeproc-node-label.lua": "9af7fc7ac4bb38fdd3845556bb12d7cfd5e5e3c13b7bf1cd0ca3d49b895cbbde",
+    "citeproc-node-layout.lua": "f2d4eccecc138b1c50afc0d149834d56257329796bebecdaefe2fdb43d901c64",
+    "citeproc-node-locale.lua": "7d1cb896ec39264cea5c2778ebea441f95742be6b982ae105ae22550556093d3",
+    "citeproc-node-names.lua": "2ed4a0ea8ebdffefebbe1bafee94c1c57571f76bcc750d7df23cf26847c5c358",
+    "citeproc-node-number.lua": "715cd64a0473e7ff69ac138faea86d40fd1e82bb2e258ae954eb0c191fb23374",
+    "citeproc-node-sort.lua": "c0a31ff495f7c5a57d604d32d2b2237aee26e53f1ef19ea5f12eb17c33e95cd1",
+    "citeproc-node-style.lua": "7b539e6eb6c5d93ce26d5cd1012e5679014cbd3c86cb629e03f7d4eb63fd946f",
+    "citeproc-node-text.lua": "0d599a059ea1dfb744c6d3c2f50ef0cdf75675867fb3bee2bc8cd38d907477ff",
+    "citeproc-nodes.lua": "96ab2030a4679a2f79716bc2ffcb7fd6e44cb204a8aa60910d6c6d5610ef956f",
+    "citeproc-output.lua": "fd2bbe2870dd5bd930229955a4fa0150435ee28cb724e25a8fb39d19cc352ec7",
+    "citeproc-util.lua": "923928ad09aa7197a1b3a0be98393f40477cc011b6432c3f804fb2f70f1bbbfd",
+    "citeproc.lua": "44b18e57e02d574cf645331a44bc2741fe839bcaf0c39baa366d805085d12b46"
+  }
+}

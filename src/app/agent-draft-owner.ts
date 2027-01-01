@@ -44,7 +44,7 @@ export function sessionForDraftOwner(owner: AgentDraftOwner, history: Row[], pro
 type ReadingViewStore = {
   readonly session?: Row;
   invalidateView?(): void;
-  flush(): Promise<void>;
+  flush(): Promise<unknown>;
   load(id: string): Promise<Row>;
   resetView(defaults?: Row): Promise<void>;
 };

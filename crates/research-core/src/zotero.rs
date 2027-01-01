@@ -501,7 +501,7 @@ impl Core {
         let key = text(&p, "key");
         if key.is_empty() {
             let path = text(&p, "pdfPath");
-            let mut items = Vec::new();
+            let mut items = self.local_capture_attachments(paper_id)?;
             if !path.is_empty() {
                 let file = PathBuf::from(path);
                 let mut local = json!({"key":"local","paperId":paper_id,"itemType":"attachment","path":path,"contentType":"application/pdf","isPdf":true,"title":"本地PDF","filename":file.file_name().map(|n|n.to_string_lossy().into_owned()),"linkMode":"local-file","available":file.is_file(),"source":"local"});
@@ -1098,7 +1098,8 @@ pub(crate) fn cached_paper_for_zotero(db: &rusqlite::Connection, paper: &Value) 
     let key=text(paper,"key");
     let doi=crate::normalized_doi(text(paper,"doi"));
     let norm=crate::normalized_title(text(paper,"title"));
-    db.query_row("SELECT id,metadata,zotero_key,doi FROM papers WHERE zotero_key=?1 OR (zotero_key='' AND ((doi!='' AND doi=?2) OR (normalized_title=?3 AND (doi='' OR ?2='') AND id NOT LIKE 'local-pdf-%'))) ORDER BY CASE WHEN zotero_key=?1 THEN 0 ELSE 1 END LIMIT 1",params![key,doi,norm],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional().map_err(|e|err("Zotero题录身份",e))
+    // Local-library records retain their own source identity even when DOI/title match.
+    db.query_row("SELECT id,metadata,zotero_key,doi FROM papers WHERE NOT EXISTS(SELECT 1 FROM library_records lr WHERE lr.paper_id=papers.id) AND (zotero_key=?1 OR (zotero_key='' AND ((doi!='' AND doi=?2) OR (normalized_title=?3 AND (doi='' OR ?2='') AND id NOT LIKE 'local-pdf-%')))) ORDER BY CASE WHEN zotero_key=?1 THEN 0 ELSE 1 END LIMIT 1",params![key,doi,norm],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional().map_err(|e|err("Zotero题录身份",e))
 }
 
 // Reading status belongs to the Workbench row, rather than the Zotero metadata snapshot.

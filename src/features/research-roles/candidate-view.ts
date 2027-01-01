@@ -33,5 +33,5 @@ export function filterRoleCandidates(items: Row[], filter: string, text: string,
     && (filter === "all" || filter === "new" && verified && p.selected === true && !p.inLibrary && p.userDecision?.action !== "exclude"
       || filter === "keep" && p.userDecision?.action === "keep" || filter === "library" && p.inLibrary
       || filter === "pending" && (p.possibleDuplicate || p.noveltyVerified !== true || p.userDecision?.action === "pending")
-      || filter === "excluded" && ["ignore", "exclude"].includes(p.userDecision?.action)));
+      || filter === "excluded" && (p.screeningStatus === "excluded" || ["ignore", "exclude"].includes(p.userDecision?.action))));
 }

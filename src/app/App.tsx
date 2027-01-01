@@ -29,7 +29,7 @@ import { Markdown } from "../features/notes/Markdown";
 import { agentMessageProposalDisplay, agentProposalDisplay } from "../features/agents/agent-proposal-display";
 import { Notice } from "../shared/Notice";
 import { ActionFeedback, NotificationStack, publishWorkspaceFeedback } from "../shared/ActionFeedback";
-import { feedbackKind, installFeedbackCapture } from "../shared/feedback-origin";
+import { installFeedbackCapture } from "../shared/feedback-origin";
 const Reader = lazy(() => import("../features/reader/Reader"));
 const NoteEditor = lazy(() => import("../features/notes/NoteEditor"));
 const NoteTab = lazy(() => import("../features/notes/NoteTab"));
@@ -41,6 +41,8 @@ import { checkedNoteWindowEvent, closeNoteWindows, noteWindowLabel, type NoteWin
 const ManagedSessionNote = lazy(() => import("../features/notes/ManagedSessionNote"));
 const AgentZoteroWriteDialog = lazy(() => import("../features/agents/AgentZoteroWriteDialog").then(module => ({ default: module.AgentZoteroWriteDialog })));
 const NoteSyncPanel = lazy(() => import("../features/notes/NoteSyncPanel"));
+const LocalLibraryPanel = lazy(() => import("../features/library/LocalLibraryPanel"));
+const CaptureImportDialog = lazy(() => import("../features/library/CaptureImportDialog"));
 const PaperDetail = lazy(() => import("../features/library/PaperDetail"));
 const LibraryTable = lazy(() => import("../features/library/LibraryTable"));
 import { libraryDisplayMode, libraryDisplayModeKey, libraryTablePreferences, libraryTablePreferencesKey, libraryPageSize, type LibraryTablePreferences } from "../features/library/table-model";
@@ -106,6 +108,7 @@ import { createModelRunner, agentRouteOption } from "./model-runner";
 import { executionDirectoryFeature, resolveWorkingDirectory } from "../shared/working-directory";
 import SettingsNavigation from "../features/settings/SettingsNavigation";
 import { createAgentConnectionService } from "./agent-connection-service";
+import { createAgentModelDirectory, type ModelDirectoryStatus } from "./agent-model-directory";
 import { agentRouteConfirmation, assertAgentRouteConfirmed, createAgentRouteConfirmationService, type AgentRouteScope } from "./agent-route-confirmation";
 import { createModelRunStore } from "./model-run-store";
 import type { ModelRunSaveOptions, ModelRunSaveObservation, ModelRunSaveSource } from "../shared/contracts";
@@ -119,9 +122,9 @@ import { journalClubDeck } from "../shared/exporters";
 import { journalClubDeckFromPlan } from "../features/journal-club/journal-club-deck";
 import { assertJournalClubExportPayloadCurrent } from "../features/journal-club/journal-club-export";
 import ApprovalCard from "../features/agents/ApprovalCard";
-import { AgentOperationGate } from "../features/agents/agent-operation";
+import { AgentOperationGate, reduceAgentEvent, isAgentRetry, retryVisible, unscopedAgentFailure, type AgentOperation } from "../features/agents/agent-operation";
 import { AgentStreamActivity } from "../features/agents/AgentStreamActivity";
-import { beginAgentStreamActivity, updateAgentStreamActivity, finishAgentStreamActivity, type AgentStreamActivityState } from "../features/agents/agent-stream-activity";
+import { sanitizeAgentStreamActivity, beginAgentStreamActivity, updateAgentStreamActivity, finishAgentStreamActivity, type AgentStreamActivityState } from "../features/agents/agent-stream-activity";
 import ModelRunActivity from "../features/agents/ModelRunActivity";
 import { persistedModelRunObservation } from "../features/agents/model-run-observation";
 import { currentBusinessModelActivity, loadBusinessModelActivity, type BusinessModelActivityRecord } from "./agent-model-activity";
@@ -147,7 +150,7 @@ import { AgentConnectionStatus } from "../features/agents/AgentConnectionStatus"
 import ConnectionDetails from "../features/agents/ConnectionDetails";
 import { scrubSecrets } from "../features/settings/diagnostics-report";
 import { skillResultMarkdown } from "../features/skills/skill-result";
-import { agentFailureFromEvent, connectionErrorText, presentConnection, type ConnectionAction, type ConnectionIssue } from "../features/agents/connection-status";
+import { agentFailureFromEvent, presentConnection, type ConnectionAction, type ConnectionIssue } from "../features/agents/connection-status";
 import WindowControls from "./WindowControls";
 import applicationIcon from "../../src-tauri/icons/icon.png";
 import { appearancePreset, applyAppearance, defaultAppearance, parseAppearance, toggleAppearance, observeSystemAppearance } from "../shared/appearance.ts";
@@ -155,7 +158,9 @@ import { applyTypography } from "../shared/typography";
 import { navigationPreferencesKey } from "../features/navigation/navigation-preferences";
 import { NavigationHistory, sideButtonDirection, type NavigationLocation } from "../features/navigation/navigation-history";
 import ReadingSessionBar, { GenerationRecord, answerStatus } from "../features/agents/ReadingSessionBar";
-import { readingQuestionIndex } from "../features/agents/reading-navigation";
+import { executionSaveLabels } from "../features/agents/execution-view";
+import AnswerDisclosure from "../features/agents/AnswerDisclosure";
+import { readingQuestionIndex, resolvedFailures } from "../features/agents/reading-navigation";
 import ContextSources, { type SectionRequest } from "../features/agents/ContextSources";
 import {
   applyAsk,
@@ -258,7 +263,7 @@ import {
   ContextMenu,
   type IconName,
 } from "../shared/ui";
-const APPLICATION_VERSION = "0.6.0";
+const APPLICATION_VERSION = "0.7.0";
 const states = [
   "Inbox",
   "To Read",
@@ -321,6 +326,10 @@ function prepareForSend(...args: Parameters<typeof prepareContextForSend>) {
 }
 
 export default function App() {
+  const [captureImportOpen,setCaptureImportOpen] = useState(false);
+  const [localMode, setLocalMode] = useState(false);
+  const [localEpoch, setLocalEpoch] = useState(0);
+  const [captureTarget, setCaptureTarget] = useState<Row>();
   const [section, setSection] = useState("library"),
     [collections, setCollections] = useState<Row[]>([]),
     [collection, setCollection] = useState("");
@@ -338,16 +347,8 @@ export default function App() {
   const [error, setError, errorOrigin] = useFeedbackState(),
     [busy, setBusy] = useState(""),
     [notice, setNotice, noticeOrigin] = useFeedbackState();
-  const noticeTimer = useRef<number | undefined>(undefined);
+  const [noticeRevision, setNoticeRevision] = useState(0);
   useEffect(installFeedbackCapture, []);
-  useEffect(
-    () => () => {
-      if (noticeTimer.current !== undefined)
-        window.clearTimeout(noticeTimer.current);
-      noticeTimer.current = undefined;
-    },
-    [],
-  );
   const lastLightAppearance = useRef<string>(defaultAppearance);
   const [theme, setTheme] = useState<string>(defaultAppearance),
     [leftWidth, setLeftWidth] = useState(290),
@@ -366,6 +367,8 @@ export default function App() {
   const skillRunId = useRef<string | undefined>(undefined);
   const skillRouteChecking = useRef(false);
   const agentOperations = useRef(new AgentOperationGate());
+  const [retryOwner, setRetryOwner] = useState<AgentOperation>();
+  const [requestError, setRequestError] = useState<{ scope: string; id: string; message: string }>();
   const agentControl = useRef(false);
   const questionPreparing = useRef(false);
   const [questionPreparationBusy, setQuestionPreparationBusy] = useState(false);
@@ -489,6 +492,7 @@ export default function App() {
     [taskDays, setTaskDays] = useState(365);
   const currentProjectRef = useRef(currentProject);
   currentProjectRef.current = currentProject;
+  const feedbackScope = JSON.stringify([getWorkspaceIdentity(), currentProject]);
   const [sourceQuote, setSourceQuote] = useState("");
   const [pickerRequest, setPickerRequest] = useState<PickerRequest>();
   // Created once, and after the state it presents requests through.
@@ -554,6 +558,7 @@ export default function App() {
   const objectTaskOpenRequest = useRef(0);
   // The citation mark to bring into view under one answer.
   const [reveal, setReveal] = useState<{
+    owner: string;
     index: number;
     mark: { reference: string; at: number };
   }>();
@@ -591,7 +596,7 @@ export default function App() {
   const [agentState, setAgentState] = useState<Row>({ connected: false }),
     [models, setModels] = useState<Row[]>([]),
     [model, setModel] = useState("");
-  const [agentIssue, setAgentIssue] = useState<ConnectionIssue>();
+  const [agentIssue, setAgentIssue] = useState<ConnectionIssue & { feedbackScope?: string }>();
   const [agentConnecting, setAgentConnecting] = useState(false);
   const agentConnectionAttempt = useRef(0);
   const agentStateRefreshRequest = useRef(0);
@@ -631,7 +636,7 @@ export default function App() {
   const [answerReturn, setAnswerReturn] = useState<{ view: AnswerReturnView; section: string; active: string }>();
   const beforeSourceClick = useRef<AnswerReturnView | undefined>(undefined);
   const restoringAnswer = useRef<AnswerReturnView | undefined>(undefined);
-  useEffect(() => { setProjectFileEvidence(undefined); setAnswerReturn(undefined); beforeSourceClick.current = undefined; restoringAnswer.current = undefined; }, [workspaceInfo?.id, readingSave.session?.id]);
+  useEffect(() => { setReveal(undefined); setProjectFileEvidence(undefined); setAnswerReturn(undefined); beforeSourceClick.current = undefined; restoringAnswer.current = undefined; }, [workspaceInfo?.id, readingSave.session?.id]);
   useEffect(() => {
     const clear = () => { restoringAnswer.current = undefined; };
     for (const event of ["pointerdown", "keydown", "wheel"]) document.addEventListener(event, clear, true);
@@ -685,6 +690,8 @@ export default function App() {
   const latestReadingInput = useRef<Row>({});
   const historyReplay = useRef(false);
   const operationRecords = useRef(new Map<string, ContextRecord>());
+  const retryOf = useRef(new Map<string, string>());
+  useEffect(() => { retryOf.current.clear(); }, [workspaceInfo?.id, readingSave.session?.id]);
   const operationActivity = useRef(new Map<string, AgentStreamActivityState>());
   const operationModelRuns = useRef(new Map<string, { runId: string; workspaceId: string }>());
   const operationReceipts = useRef(new Map<string, Row>());
@@ -890,7 +897,7 @@ export default function App() {
   const preferredAgent = Math.min(agentWidth, windowWidth * (layout === "agent" ? 0.68 : 0.38));
   const compactWindow = windowHeight <= 680;
   const preferredLeft = Math.min(leftWidth, windowWidth * 0.27, windowWidth < 1320 ? 220 : 360);
-  const contextVisible = !sidebarCollapsed;
+  const contextVisible = !sidebarCollapsed && !(localMode && activity === "library");
   const panes = resolvePaneWidths({ width: windowWidth, left: preferredLeft, agent: preferredAgent, showLeft: contextVisible, showAgent, pdf: tab?.kind === "pdf" });
   const effectiveAgent = panes.agent;
   const effectiveLeft = panes.left;
@@ -914,6 +921,8 @@ export default function App() {
   const currentModelDescriptor = models.find(item => (item.id || item.model || item.modelId) === (agentGeneration.model || agentState.model));
   const effortChoices = reasoningChoices(currentModelDescriptor);
   const sessionRetention = retentionPreference(settings);
+  const [modelDirectoryStatus, setModelDirectoryStatus] = useState<ModelDirectoryStatus>({ loading: false, problem: "" });
+  const [modelDirectoryRevision, setModelDirectoryRevision] = useState(0);
   const [connectionService] = useState(() => createAgentConnectionService({
     call,
     workspaceId: getWorkspaceIdentity,
@@ -924,6 +933,8 @@ export default function App() {
       agentDisconnectRequested.current = state.autoConnection?.status === "suppressed";
       latestGenerationSettings.current = config;
       setSettings(config);
+      if (state.connectionGeneration !== latestAgentState.current.connectionGeneration || state.backendInstance !== latestAgentState.current.backendInstance) modelDirectoryService.invalidate();
+      latestAgentState.current = state;
       setAgentState(state);
       setModels(state.models || []);
       const preference = connectionPreferences(config);
@@ -936,6 +947,22 @@ export default function App() {
     failure: message => setAgentIssue({ attempt: agentConnectionAttempt.current, scope: "connection", message }),
   }));
   const [routeConfirmationService] = useState(() => createAgentRouteConfirmationService({ call, scope: currentAgentRouteScope }));
+  const [modelDirectoryService] = useState(() => createAgentModelDirectory({
+    scope: () => {
+      const scope = currentAgentRouteScope();
+      return scope ? { workspaceId: scope.workspaceId, agentKind: scope.kind, selectionGeneration: scope.generation, state: latestAgentState.current } : undefined;
+    },
+    busy: () => Boolean(workspaceChanging.current || agentControl.current || agentOperations.current.owner || latestAgentState.current.turnId || latestAgentState.current.pendingApprovals),
+    call: (workspaceId, operation) => callInWorkspace(workspaceId, operation),
+    changed: setModelDirectoryStatus,
+    publish: state => {
+      latestAgentState.current = state;
+      setAgentState(state);
+      setModels(state.models);
+      setModelDirectoryRevision(value => value + 1);
+      window.dispatchEvent(new CustomEvent("rwb-model-routes-changed"));
+    },
+  }));
   function currentAgentRouteScope(): AgentRouteScope | undefined {
     const workspaceId = getWorkspaceIdentity();
     const kind = selectedAgentKind(latestGenerationSettings.current);
@@ -950,12 +977,19 @@ export default function App() {
     agentRouteScope.current.generation++;
     routeConfirmationService.invalidate();
     connectionService.invalidate();
+    modelDirectoryService.invalidate();
   }
   useEffect(() => {
-    const changed = () => invalidateAgentRouteScope();
+    const changed = () => {
+      setCaptureImportOpen(false);
+      setCaptureTarget(undefined);
+      setLocalMode(false);
+      setLocalEpoch(n => n + 1);
+      invalidateAgentRouteScope();
+    };
     window.addEventListener("rwb-feedback-workspace-changed", changed);
     return () => { window.removeEventListener("rwb-feedback-workspace-changed", changed); invalidateAgentRouteScope(); };
-  }, [routeConfirmationService, connectionService]);
+  }, [routeConfirmationService, connectionService, modelDirectoryService]);
   async function freshAgentRouteSettings() {
     const original = currentAgentRouteScope();
     if (!original) throw Error("当前工作区尚未就绪，请稍后确认 Agent 路由。");
@@ -1044,7 +1078,7 @@ export default function App() {
     return () => { alive = false; window.removeEventListener("rwb-agent-object-saved", saved); window.removeEventListener("rwb-business-artifact-saved", saved); window.removeEventListener("rwb-notes-changed", saved); };
   }, [ready]);
   const connectionStatus = presentConnection({
-    state: agentState.connected ? agentState : { ...agentState, agentKind: executionAgent, adapter }, attempt: agentConnectionAttempt.current, issue: agentIssue,
+    state: agentState.connected ? agentState : { ...agentState, agentKind: executionAgent, adapter }, attempt: agentConnectionAttempt.current, issue: agentIssue?.feedbackScope && agentIssue.feedbackScope !== feedbackScope ? undefined : agentIssue,
     busy: agentBusy, controlling: agentControl.current, connecting: agentConnecting,
     stage: agentOperations.current.owner?.stage, approvalCount: approvals.length,
     sendBlocked: Boolean(readingSave.error || readingSave.draftConflict || draftResolving || noteAppendBusy || answerSaveBusy),
@@ -1127,22 +1161,15 @@ export default function App() {
     }
   }
   function flash(s: string, target?: { workspaceId: string; noteId: string; title: string }) {
-    if (noticeTimer.current !== undefined) window.clearTimeout(noticeTimer.current);
+    setNoticeRevision(value => value + 1);
     setNotice(s);
     setSavedNoteLink(target);
-    noticeTimer.current = feedbackKind(s) === "success" ? window.setTimeout(() => {
-      noticeTimer.current = undefined;
-      setNotice("");
-      setSavedNoteLink(undefined);
-    }, 3500) : undefined;
   }
   function toggleContextSidebar() {
     setSidebarCollapsed(contextVisible);
     setSidebarPinned(!contextVisible);
   }
   function dismissNotice() {
-    if (noticeTimer.current !== undefined) window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = undefined;
     setNotice("");
     setSavedNoteLink(undefined);
   }
@@ -1297,6 +1324,12 @@ export default function App() {
     sourceWatchers.current.delete(operationId);
   }
   async function finishReadingOperation(operationId: string, status: ReadingAttemptStatus, text: string, extra: Row = {}) {
+    const owner = agentOperations.current.owner;
+    const sessionId = readingStore.operationSessionId(operationId);
+    const current = () => owner?.id === operationId && agentOperations.current.owner === owner &&
+      owner.feedbackScope === JSON.stringify([getWorkspaceIdentity(), currentProjectRef.current]) &&
+      (!sessionId || readingStore.sessionId === sessionId) && !workspaceChanging.current;
+    clearRetry(operationId);
     agentOperations.current.freezeOutput(operationId);
     const existing = operationTerminal.current.get(operationId);
     const finalStatus = existing?.status || status;
@@ -1306,12 +1339,15 @@ export default function App() {
     const streamActivity = finishOperationActivity(operationId, finalStatus, { error: finalError, generation: operationReceipts.current.get(operationId)?.generation, modelOutputText: finalText });
     stopSourceWatch(operationId);
     setMessages(previous => previous.map(message => message.role === "assistant" && message.uiOperationId === operationId ? { ...message, text: finalText, status: finalStatus, error: finalError, generation: operationReceipts.current.get(operationId)?.generation } : message));
-    await readingStore.finish(operationId, finalStatus, finalText, { ...extra, error: finalError, ...(streamActivity ? { streamActivity } : {}) });
-    if (finalStatus !== "completed") {
+    const confirmation = await readingStore.finish(operationId, finalStatus, finalText, { ...extra, error: finalError, ...(streamActivity ? { streamActivity } : {}) });
+    if (finalStatus !== "completed" && current()) {
       readingStore.draft(latestInput.current, latestReadingInput.current);
       await readingStore.flush();
     }
-    await refreshReadingHistory().catch(error => setError("本地记录已保存，历史列表刷新失败 · " + errorText(error)));
+    if (current()) await refreshReadingHistory().catch(error => {
+      if (current()) setError("历史列表刷新失败 · " + errorText(error));
+    });
+    return confirmation;
   }
   function watchSources(operationId: string) {
     const record = operationRecords.current.get(operationId);
@@ -1348,6 +1384,9 @@ export default function App() {
     } catch (error) { flash("历史引用保留在会话中。" + errorText(error)); }
   }
   function answerReturnOwner() { return JSON.stringify([getWorkspaceIdentity(), readingStore.sessionId]); }
+  function answerEvidenceOwner(message?: Row, runId?: string) {
+    return JSON.stringify([answerReturnOwner(), message?.id, message?.currentAttemptId || message?.attemptId, runId]);
+  }
   function answerNavigationCurrent(owner: string, view?: AnswerReturnView) {
     if (owner !== answerReturnOwner()) return false;
     if (!view?.messageId) return true;
@@ -1395,7 +1434,11 @@ export default function App() {
         setError("Agent 状态读取失败 · " + errorText(error));
     }
   }
+  function clearRetry(operationId: string) {
+    setRetryOwner(previous => previous?.id === operationId ? undefined : previous);
+  }
   function releaseAgentOperation(operationId: string) {
+    clearRetry(operationId);
     if (agentOperations.current.release(operationId)) refreshAgentBusy();
   }
   async function withAgentControl<T>(action: () => Promise<T>) {
@@ -1445,6 +1488,15 @@ export default function App() {
     if (completingOperations.current.has(operationId)) return;
     if (operationTerminal.current.has(operationId) && (event.kind === "delta" || (event.kind === "item" && event.method === "item/completed"))) return;
     if (owner.cancelRequested && (event.kind === "delta" || (event.kind === "item" && event.method === "item/completed"))) return;
+    const viewSessionId = readingStore.operationSessionId(operationId);
+    const inView = () => agentOperations.current.owner === owner && !workspaceChanging.current &&
+      owner.feedbackScope === JSON.stringify([getWorkspaceIdentity(), currentProjectRef.current]) &&
+      (!viewSessionId || readingStore.sessionId === viewSessionId);
+    const decision = reduceAgentEvent(owner, event);
+    if (!decision.accepted) return;
+    const retry = decision.retry;
+    if (retry === true) setRetryOwner(owner);
+    else if (retry === false) clearRetry(operationId);
     const previousActivity = operationActivity.current.get(operationId);
     const streamActivity = updateAgentStreamActivity(previousActivity, event, {
       operationId, threadId: owner.threadId, turnId: owner.turnId, adapter: owner.adapter,
@@ -1454,12 +1506,11 @@ export default function App() {
       if (operationRecords.current.has(operationId)) readingStore.stream(operationId, owner.text, { streamActivity });
       setMessages(previous => previous.map(message => message.role === "assistant" && message.uiOperationId === operationId ? { ...message, streamActivity } : message));
     }
-    if (event.kind === "delta") {
-      owner.text += event.text || event.delta || event.params?.delta || "";
+    const text = decision.text;
+    if (text !== undefined) {
       if (activeSkill.current?.operationId === operationId)
         activeSkill.current.text = owner.text;
-      const text = owner.text;
-      readingStore.stream(operationId, text);
+      readingStore.stream(operationId, owner.text);
       setMessages((previous) =>
         previous.map((message) =>
           message.role === "assistant" && message.uiOperationId === operationId
@@ -1475,39 +1526,17 @@ export default function App() {
       ]);
     if (event.kind === "approvalResolved")
       setApprovals((previous) =>
-        previous.filter((approval) => approval.requestId !== event.requestId),
+        previous.filter((approval) => approval.uiOperationId !== operationId || approval.requestId !== event.requestId),
       );
-    if (
-      event.kind === "item" &&
-      event.method === "item/completed" &&
-      event.params?.item?.type === "agentMessage"
-    ) {
-      const finalText = event.params.item.text;
-      if (finalText) {
-        owner.text = finalText;
-        readingStore.stream(operationId, finalText);
-        if (activeSkill.current?.operationId === operationId)
-          activeSkill.current.text = finalText;
-        setMessages((previous) =>
-          previous.map((message) =>
-            message.role === "assistant" &&
-            message.uiOperationId === operationId
-              ? { ...message, text: finalText }
-              : message,
-          ),
-        );
-      }
-    }
     if (event.kind === "error") {
-      if (event.willRetry === true || event.params?.willRetry === true) {
-        flash("Agent 遇到临时错误，正在重试当前任务");
-        return;
-      }
+      if (isAgentRetry(event)) return;
       const failure = agentFailureFromEvent(event);
-      void finishReadingOperation(operationId, "failed", owner.text, { error: failure.message }).catch(error => setError("本地保存失败 · " + errorText(error)));
+      void finishReadingOperation(operationId, "failed", owner.text, { error: failure.message }).catch(error => {
+        if (inView()) setError("本地保存失败 · " + errorText(error));
+      });
       rejectActiveSkill(failure, operationId);
       // A request made through host.models is reported by the view that made it.
-      if (owner.purpose !== "model") setError("Agent · " + failure.message);
+      if (inView() && owner.purpose !== "model" && !owner.cancelRequested) setRequestError({ scope: owner.feedbackScope, id: operationId, message: failure.message });
       // Provider errors may precede a terminal event. Keep ownership until the
       // backend confirms it has no active turn or emits completion/disconnection.
       void refreshAgentEventState(() => agentOperations.current.owns(operationId))
@@ -1515,10 +1544,15 @@ export default function App() {
           if (!state || !agentOperations.current.owns(operationId)) return;
           if (!state.turnId) releaseAgentOperation(operationId);
         })
-        .catch((e) => setError("Agent 状态读取失败 · " + errorText(e)));
+        .catch((e) => { if (inView()) setError("Agent 状态读取失败 · " + errorText(e)); });
     }
     if (event.kind === "completed") {
       completingOperations.current.add(operationId);
+      agentOperations.current.freezeOutput(operationId);
+      const sessionId = readingStore.operationSessionId(operationId);
+      const scopeCurrent = () => owner.feedbackScope === JSON.stringify([getWorkspaceIdentity(), currentProjectRef.current]) &&
+        (!sessionId || sessionId === readingStore.sessionId) && !workspaceChanging.current;
+      const current = () => agentOperations.current.owner === owner && scopeCurrent();
       const previousReceipt = operationReceipts.current.get(operationId) || {};
       const completionReceipt = { ...previousReceipt,
         ...(event.generation ? { generation: event.generation } : {}),
@@ -1537,50 +1571,108 @@ export default function App() {
           status = previousTerminal.status;
           failure = previousTerminal.error || "此前生成已结束，已有部分回答保留。";
         }
+        const initialFailure = failure;
+        const cancelled = owner.cancelRequested || status === "cancelled" || ["cancelled", "canceled"].includes(nativeStatus);
+        let saveFailure = "";
+        const refreshTerminal = () => {
+          const terminal = operationTerminal.current.get(operationId);
+          if (terminal && terminal.status !== "completed") {
+            status = terminal.status;
+            failure = terminal.error || "此前生成已结束，已有部分回答保留。";
+          } else if (owner.cancelRequested) {
+            status = "cancelled";
+            failure = "已取消，部分回答已保留。";
+          }
+          return terminal?.text ?? owner.text;
+        };
+        if (current() && failure && !cancelled && previousTerminal?.status !== "failed" && owner.purpose !== "model") {
+          const detail = event.params?.turn?.error?.message || event.error?.message || event.message;
+          const message = nativeStatus === "failed" && typeof detail === "string" && !previousTerminal && !owner.overflow
+            ? agentFailureFromEvent({ ...event, message: detail }).message : failure;
+          setRequestError({ scope: owner.feedbackScope, id: operationId, message });
+        }
         try {
           const record = operationRecords.current.get(operationId);
-          if (record) await readingStore.receipt(operationId, completionReceipt, record);
-          if (!failure && record) {
+          const completionBinding = operationModelRuns.current.get(operationId);
+          const completionRunId = completionBinding?.runId, completionWorkspaceId = completionBinding?.workspaceId;
+          const completionProjectId = record?.context?.projectId;
+          const progressive = record?.progressiveProject === true || record?.progressivePaper === true;
+          const requireCompletionBinding = () => {
+            const binding = operationModelRuns.current.get(operationId);
+            if (!completionRunId || !completionWorkspaceId || !sessionId || record?.progressiveProject === true && !completionProjectId ||
+              agentOperations.current.owner !== owner || workspaceChanging.current || getWorkspaceIdentity() !== completionWorkspaceId ||
+              binding?.runId !== completionRunId || binding.workspaceId !== completionWorkspaceId ||
+              operationRecords.current.get(operationId) !== record || record?.context?.projectId !== completionProjectId ||
+              readingStore.operationSessionId(operationId) !== sessionId)
+              throw Error("原资料完成核验的运行或工作区绑定已变化，回答保留为部分结果。");
+          };
+          if (record) {
+            try { await readingStore.receipt(operationId, completionReceipt, record); }
+            catch (error) { saveFailure = errorText(error); }
+            refreshTerminal();
+          }
+          if ((progressive || current()) && !failure && record) {
             try {
               if (record.progressiveProject === true) {
+                requireCompletionBinding();
                 await verifyPreparedContext(call, record.context, record.question);
-                const binding = operationModelRuns.current.get(operationId);
-                if (!binding?.runId || !binding.workspaceId) throw Error("项目完成核验缺少当前模型运行绑定。");
-                await call("business.tools.project.verify", { workspaceId: binding.workspaceId, runId: binding.runId, projectId: record.context?.projectId });
+                refreshTerminal();
+                if (!failure) {
+                  requireCompletionBinding();
+                  await call("business.tools.project.verify", { workspaceId: completionWorkspaceId, runId: completionRunId, projectId: completionProjectId });
+                }
+                refreshTerminal();
               }
-              if (record.progressivePaper === true) {
-                const binding = operationModelRuns.current.get(operationId);
-                if (!binding?.runId || !binding.workspaceId) throw Error("论文完成核验缺少当前运行绑定。");
-                await call("business.tools.paper.verify", { workspaceId: binding.workspaceId, runId: binding.runId });
+              if (!failure && record.progressivePaper === true) {
+                requireCompletionBinding();
+                await call("business.tools.paper.verify", { workspaceId: completionWorkspaceId, runId: completionRunId });
+                refreshTerminal();
               }
-              await verifySourceSnapshots(call, record.context);
+              if (progressive && !failure) requireCompletionBinding();
+              if ((progressive || current()) && !failure) await verifySourceSnapshots(call, record.context);
+              refreshTerminal();
+              if (progressive && !failure) requireCompletionBinding();
             } catch (error) {
-              status = "interrupted";
-              failure = (record.progressiveProject === true ? "项目资料或范围在生成期间变化，回答保留为部分结果。" : "原文版本在生成期间变化，回答保留为部分结果。") + errorText(error);
+              if ((progressive || current()) && !operationTerminal.current.has(operationId)) {
+                status = "interrupted";
+                failure = (record.progressiveProject === true ? "项目资料或范围在生成期间变化，回答保留为部分结果。" : "原文版本在生成期间变化，回答保留为部分结果。") + errorText(error);
+              }
+              refreshTerminal();
             }
           }
+          const finalText = refreshTerminal();
           const activity = finishOperationActivity(operationId, status, { error: failure || undefined, generation: completionReceipt.generation, usage: event.usage,
-            modelOutputText: previousTerminal?.text ?? owner.text });
-          if (record) await finishReadingOperation(operationId, status, owner.text, { error: failure || undefined, completion: event, ...(activity ? { streamActivity: activity } : {}) });
+            modelOutputText: finalText });
+          let confirmation;
+          if (record) {
+            try { confirmation = await finishReadingOperation(operationId, status, finalText, { error: failure || undefined, completion: event, ...(activity ? { streamActivity: activity } : {}) }); }
+            catch (error) { saveFailure = errorText(error); }
+            if (confirmation?.confirmed) saveFailure = "";
+            refreshTerminal();
+          }
           const running = activeSkill.current;
           if (running?.operationId === operationId) {
             activeSkill.current = undefined;
             if (failure) running.reject(Object.assign(Error(failure), { conversation: completionReceipt.conversation, activity }));
-            else running.resolve({ content: owner.text, threadId: owner.threadId, source: "agent", generation: completionReceipt.generation, conversation: completionReceipt.conversation, activity });
+            else running.resolve({ content: finalText, threadId: owner.threadId, source: "agent", generation: completionReceipt.generation, conversation: completionReceipt.conversation, activity });
           }
-          if (owner.purpose !== "model") {
-            if (failure) setError("Agent · " + failure);
-            else flash("本轮回答与会话笔记已在本地保存");
+          if (current() && owner.purpose !== "model") {
+            if (saveFailure || record && !confirmation?.confirmed)
+              setError("本地保存未确认，回答仍在界面中；请重试保存。" + (saveFailure || confirmation?.error || ""));
+            if (failure && !initialFailure && !cancelled)
+              setRequestError({ scope: owner.feedbackScope, id: operationId, message: failure });
+            else if (!failure && confirmation?.confirmed && !saveFailure) flash("本轮回答与会话笔记已在本地保存");
           }
         } catch (error) {
           rejectActiveSkill(Error(errorText(error)), operationId);
-          setError("本地保存未完成，回答仍在界面中；请重试保存。" + errorText(error));
+          if (current()) setError("本地保存未完成，回答仍在界面中；请重试保存。" + errorText(error));
         } finally {
+          const refresh = current();
           stopSourceWatch(operationId);
           completingOperations.current.delete(operationId);
           releaseAgentOperation(operationId);
-          setApprovals([]);
-          void refreshAgentEventState(() => !agentOperations.current.owner);
+          setApprovals(previous => previous.filter(approval => approval.uiOperationId !== operationId));
+          if (refresh) void refreshAgentEventState(() => !agentOperations.current.owner && scopeCurrent());
         }
       })();
     }
@@ -1594,6 +1686,9 @@ export default function App() {
   ) {
     await freshAgentRouteSettings();
     setAgentIssue(previous => previous?.scope === "request" ? undefined : previous);
+    setRequestError(undefined);
+    if (typeof args.text === "string" && new TextEncoder().encode(args.text).byteLength > 128 * 1024)
+      throw Error("问题文本超过 128KB，请缩小所选范围。");
     agentOperations.current.sending(operationId);
     const serialized = await call("agent.prompt", { text: args.text, context: args.context });
     await freshAgentRouteSettings();
@@ -1619,13 +1714,18 @@ export default function App() {
     response.contextMeter = contextMeter;
     operationReceipts.current.set(operationId, response);
     const buffered = agentOperations.current.bind(operationId, response);
-    // Bind and drain before awaiting local storage, so a save failure cannot hide live output.
-    for (const event of buffered) applyAgentEvent(event, operationId);
+    // Complete the record synchronously before replay can capture its identity.
     if (operationRecords.current.has(operationId)) {
       const newestReceipt = operationReceipts.current.get(operationId) || response;
       const record = withReceipt(operationRecords.current.get(operationId)!, newestReceipt, new Date().toISOString());
       operationRecords.current.set(operationId, record);
       setMessages(previous => previous.map(message => message.role === "assistant" && message.uiOperationId === operationId ? { ...message, contextRecord: record } : message));
+    }
+    // Drain before storage, then persist any completion fields merged during replay.
+    for (const event of buffered) applyAgentEvent(event, operationId);
+    const record = operationRecords.current.get(operationId);
+    if (record) {
+      const newestReceipt = operationReceipts.current.get(operationId) || response;
       await readingStore.receipt(operationId, newestReceipt, record).catch(error => setError("请求已发送，回执保存等待重试；请使用本地保存入口。" + errorText(error)));
     }
     // A request in a conversation of its own does not become the chat's conversation.
@@ -1674,6 +1774,7 @@ export default function App() {
       return;
     }
     if (!owner || (operationId && owner.id !== operationId)) return;
+    clearRetry(owner.id);
     agentOperations.current.cancel(owner.id);
     if (!operationTerminal.current.has(owner.id)) operationTerminal.current.set(owner.id, { status: "cancelled", error: "用户取消；输入与部分回答保留。" });
     if (operationRecords.current.has(owner.id)) {
@@ -1714,6 +1815,7 @@ export default function App() {
     refreshAgentBusy();
     try {
       if (owner?.stage === "preparing") {
+        clearRetry(owner.id);
         agentOperations.current.cancel(owner.id);
         rejectActiveSkill(Error("Agent 连接已断开，准备已取消。"), owner.id);
         releaseAgentOperation(owner.id);
@@ -2031,7 +2133,7 @@ export default function App() {
       if (updated > 0 && failed === 0) publishWorkspaceFeedback(`已更新 ${updated} 本期刊信息。`, { id, workspaceId: owner, kind: "success", label: "期刊后台核对" });
       if (failed > 0) {
         const reason = result.failures.join("；");
-        publishWorkspaceFeedback(`${updated > 0 ? `已更新 ${updated} 本期刊；` : ""}${failed} 本期刊核对未完成：${reason} 已保留旧指标及年份；Zotero 同步继续完成。`, { id: id + ":failed", workspaceId: owner, kind: "attention", label: "期刊后台核对" });
+        publishWorkspaceFeedback(`${updated > 0 ? `已更新 ${updated} 本期刊；` : ""}${failed} 本期刊核对未完成：${reason} 已保留旧指标及年份；Zotero 同步继续完成。`, { id: id + ":failed", workspaceId: owner, kind: "attention", persistent: false, label: "期刊后台核对" });
       }
     });
     return () => { live = false; void subscription.then(unlisten => unlisten()); };
@@ -2054,8 +2156,8 @@ export default function App() {
     return () => { active = false; };
   }, [ready, readingSave.session?.id, workspaceInfo?.id]);
   useEffect(() => {
-    if (ready && activity === "library") void loadLibrary(0);
-  }, [ready, activity, collection, triage, includeSubcollections, libraryPreferences.sortField, libraryPreferences.sortDirection]);
+    if (ready && activity === "library" && !localMode) void loadLibrary(0);
+  }, [ready, activity, localMode, collection, triage, includeSubcollections, libraryPreferences.sortField, libraryPreferences.sortDirection]);
   useEffect(() => {
     if (!ready) return;
     if (activity === "skills")
@@ -2161,18 +2263,18 @@ export default function App() {
       if (typeof currentGeneration === "number" && typeof event.connectionGeneration === "number" && event.connectionGeneration < currentGeneration) return;
       setEvents((prev) => [...prev.slice(-49), event]);
       const received = agentOperations.current.receive(event);
-      if (event.kind === "error" && event.willRetry !== true && event.params?.willRetry !== true) {
-        const scopedRequest = received === "accept";
-        const connectionError = !event.threadId && !event.uiOperationId && !event.params?.threadId && !event.params?.turnId;
+      if (event.kind === "error" && !isAgentRetry(event)) {
+        const scopedRequest = received === "accept" && !agentOperations.current.owner?.cancelRequested;
+        const connectionError = unscopedAgentFailure(event);
         if (scopedRequest || (connectionError && !agentDisconnectRequested.current))
-          setAgentIssue({ attempt: agentConnectionAttempt.current, scope: scopedRequest ? "request" : "connection", operationId: scopedRequest ? agentOperations.current.owner?.id : undefined, category: event.category || event.errorType, message: event.message || event.error || "尚未取得具体原因。" });
+          setAgentIssue({ attempt: agentConnectionAttempt.current, scope: scopedRequest ? "request" : "connection", feedbackScope: scopedRequest ? agentOperations.current.owner?.feedbackScope : undefined, operationId: scopedRequest ? agentOperations.current.owner?.id : undefined, category: event.category || event.errorType, message: agentFailureFromEvent(event).message });
       }
       if (received === "accept")
         applyAgentEvent(event, agentOperations.current.owner!.id);
-      if (event.kind === "error" && received === "ignore")
+      if (received === "ignore" && unscopedAgentFailure(event) && !agentDisconnectRequested.current)
         setError(
           "Agent · " +
-            connectionErrorText(event.message || event.error || "", event.category || event.errorType),
+            agentFailureFromEvent(event).message,
         );
       if (event.kind === "status") {
         if (event.connected === false && event.errorType && !agentDisconnectRequested.current)
@@ -3409,6 +3511,7 @@ export default function App() {
       stayAtLatest.current = true;
       setShowLatest(false);
       setLiveBusinessModelRequest(request);
+      if (retryRecord?.modelRunId) retryOf.current.set(runId, retryRecord.modelRunId);
       const result = await host.models.run(request);
       if (current()) {
         setPrompt(value => value === text ? "" : value);
@@ -3669,7 +3772,7 @@ export default function App() {
     if (
       workspaceChanging.current ||
       agentControl.current ||
-      !agentOperations.current.begin(operationId, "normal", adapter)
+      !agentOperations.current.begin(operationId, "normal", adapter, feedbackScope)
     ) {
       setError("Agent 正在准备或执行任务，请结束后再提问。");
       return;
@@ -3812,7 +3915,17 @@ export default function App() {
   async function sendNativeQuestion(text: string, value: AgentContextValue) {
     const target = nativeTarget;
     if (!target || objectTaskRef.current || agentTask) { setError("原生后端目前只支持论文选区与项目只读问答。"); return; }
+    const resolved = resolveScope(value, agentLatest.current.options).scope;
+    const projectId = activity === "projects" ? currentProjectRef.current : "";
+    if (activity === "projects" && (!projectId || resolved?.kind !== "project" || resolved.projectId !== projectId ||
+      !["auto", "all", "selected", "papers", "notes"].includes(resolved.mode))) {
+      setError("原生项目问答仅支持当前项目资料范围。请先选择项目范围，输入已保留。");
+      return;
+    }
     const workspaceId = getWorkspaceIdentity() || "", runId = crypto.randomUUID();
+    const contextIdentity = JSON.stringify(agentLatest.current.value);
+    const ownsInput = () => workspaceId === getWorkspaceIdentity() && !workspaceChanging.current &&
+      (!projectId || currentProjectRef.current === projectId && JSON.stringify(agentLatest.current.value) === contextIdentity);
     if (questionPreparing.current || agentBusy || workspaceChanging.current) return;
     let accepted: boolean;
     try {
@@ -3821,23 +3934,27 @@ export default function App() {
       setError("原生问答确认失败 · " + errorText(error));
       return;
     }
-    if (!accepted || workspaceId !== getWorkspaceIdentity()) return;
+    if (!accepted) return;
+    if (!ownsInput()) { setError("项目或资料范围已变化，输入已保留，请重新核对后发送。"); return; }
     questionPreparing.current = true; objectTaskRunId.current = runId; objectTaskPreparing.current = true; objectTaskCancelled.current = false;
     setQuestionPreparationBusy(true); refreshAgentBusy();
     let sessionId = "", partialText = "", sequence = 0;
-    const current = () => !objectTaskCancelled.current && workspaceId === getWorkspaceIdentity() && !workspaceChanging.current;
+    const current = () => !objectTaskCancelled.current && ownsInput() && (!sessionId || readingStore.sessionId === sessionId);
     let unlisten: (() => void) | undefined;
     try {
       if ((await host.models.pendingSaves?.())?.length) throw Error("请先处理待保存结果。");
+      if (!current()) throw Error("项目或资料范围已变化，输入已保留。");
       const session = await readingStore.ensure(latestReadingInput.current); sessionId = session.id;
+      if (!current()) throw Error("项目或讨论已变化，输入已保留。");
       if (session.providerThreadId) throw Error("当前讨论绑定外部 Agent。请新建本地讨论后选择原生后端，原历史保留。");
       await readingStore.flush();
+      if (!current()) throw Error("项目或讨论已变化，输入已保留。");
       let request: ModelRequest;
-      const resolved = resolveScope(value, agentLatest.current.options).scope;
       if (activity === "projects" && currentProjectRef.current) {
         const project = projects.find(item => item.id === currentProjectRef.current);
         if (!project) throw Error("项目不存在。");
-        const scope = resolved?.kind === "project" ? resolved : { kind: "project", projectId: project.id, mode: "auto" };
+        if (resolved?.kind !== "project" || resolved.projectId !== project.id) throw Error("项目资料范围已变化，输入已保留，请重新选择后发送。");
+        const scope = resolved;
         const bundle = await call("context.project.catalog", { projectId: project.id, question: text.trim(), scope, currentSessionId: sessionId });
         request = projectQuestionRequest({ workspaceId, project, question: text.trim(), bundle, sessionId, runId, messages: [], route: target,
           continuationText: continuationNavigationText(continuationHistory(readingStore.session)) });
@@ -3859,6 +3976,7 @@ export default function App() {
       const record: Row = { ...request.contextRecord, workspaceId, modelRunId: runId, sessionId, nativeBackend: "workbench-native", origin: request.origin, context: request.context };
       const begun = await readingStore.begin(runId, { question: text, requestPrompt: request.prompt, context: request.context || {}, contextRecord: record, sources: [], uiOperationId: runId, messageId: crypto.randomUUID(), assistantMessageId: crypto.randomUUID(),
         generation: { requested: { model: target.model }, sent: {}, confirmed: { model: null, reasoningEffort: null, temperature: null, maxTokens: null }, configurationSource: "native-fixed-task", capabilitySource: "pending-validation" } });
+      if (!current()) throw Error("项目或讨论已变化，输入已保留。");
       if (begun.reused) throw Error("此请求已登记，不会重复发送。");
       setMessages(begun.messages || []); setLiveBusinessModelRequest(request);
       unlisten = await listen<Row>("native-agent-event", ({ payload: event }) => {
@@ -3869,6 +3987,7 @@ export default function App() {
           setMessages(previous => previous.map(message => message.id === begun.assistantMessageId ? { ...message, text: partialText.replaceAll("[", "［").replaceAll("]", "］"), status: "generating" } : message));
         }
       });
+      if (!current()) throw Error("项目或讨论已变化，输入已保留。");
       const result = await host.models.run(request);
       const status = result.nativeReceipt?.completed ? "completed" : (result as Row).status === "cancelled" ? "cancelled" : "failed";
       const finalRecord = { ...record, nativeReceipt: result.nativeReceipt, toolTrace: result.toolTrace,
@@ -4044,6 +4163,7 @@ export default function App() {
       latestAnswerPending.current = false;
       stayAtLatest.current = true;
       setShowLatest(false);
+      if (retryRecord?.modelRunId) retryOf.current.set(runId, retryRecord.modelRunId);
       const result = await host.models.run(request);
       if (current() && sessionId === readingStore.sessionId) {
         setPrompt(previous => previous === text ? "" : previous);
@@ -4077,7 +4197,9 @@ export default function App() {
     setQuestionPreparationBusy(true); refreshAgentBusy();
     const input = askInput(value, agentLatest.current.options, text.trim());
     const originalRange = JSON.stringify({ scope: input.scope, excluded: input.excluded, choices: input.attachmentChoices });
-    const current = () => !objectTaskCancelled.current && workspaceId === getWorkspaceIdentity() && !workspaceChanging.current &&
+    let sessionId = readingStore.sessionId;
+    const current = () => objectTaskRunId.current === runId && !objectTaskCancelled.current && workspaceId === getWorkspaceIdentity() && !workspaceChanging.current &&
+      (!sessionId || sessionId === readingStore.sessionId) &&
       originalRange === JSON.stringify((() => { const next = askInput(agentLatest.current.value, agentLatest.current.options, text.trim());
         return { scope: next.scope, excluded: next.excluded, choices: next.attachmentChoices }; })());
     const origin: ModelRunOrigin = retryRecord?.origin as ModelRunOrigin || { module: section === "workspace" ? "reader" : "agent", objectId: tab?.paper?.id || selected?.id, cwd: readingWorkingDirectory() };
@@ -4086,7 +4208,7 @@ export default function App() {
       if (!current()) throw Error("论文资料范围或工作区已变化，问题尚未发送。");
       if (pending?.length || readingSave.error || readingSave.draftConflict) throw Error("请先处理待保存结果或会话草稿，再发送新问题。");
       const preparedSession = await readingStore.ensure(latestReadingInput.current);
-      const sessionId = preparedSession.id;
+      sessionId = preparedSession.id;
       if (!current() || sessionId !== readingStore.sessionId) throw Error("论文讨论或资料范围已变化，问题尚未发送。");
       await readingStore.flush(); objectTaskPreparing.current = true;
       const connection = await connectionService.ensure("view", readingProviderIdentity(readingStore.session)?.connectionDefaultCwd);
@@ -4117,17 +4239,25 @@ export default function App() {
       Object.assign(request, configured.config, { configurationSource: configured.configurationSource });
       materialStatus.showPrepared(bundle); setLiveBusinessModelRequest(request);
       questionPreparing.current = false; latestAnswerPending.current = false; stayAtLatest.current = true; setShowLatest(false);
+      if (retryRecord?.modelRunId) retryOf.current.set(runId, retryRecord.modelRunId);
       const result = await host.models.run(request);
       if (current() && sessionId === readingStore.sessionId) {
         setPrompt(previous => previous === text ? "" : previous);
         if (result.persistence?.status === "pending") setModelSaveIssue("模型结果保存待重试，请先保存已有成果。");
       }
-    } catch (failure) { await savePreparationDiagnostic(runId, text, failure, origin); setError(errorText(failure)); }
+    } catch (failure) {
+      await savePreparationDiagnostic(runId, text, failure, origin);
+      if (current()) setError(errorText(failure));
+    }
     finally {
       requestGenerationSnapshots.current.delete(runId);
       setLiveBusinessModelRequest(previous => previous?.requestId === runId ? undefined : previous);
-      questionPreparing.current = false; objectTaskPreparing.current = false; objectTaskRunId.current = "";
-      setQuestionPreparationBusy(false); refreshAgentBusy(); await refreshReadingHistory();
+      if (objectTaskRunId.current === runId) {
+        const refresh = current();
+        questionPreparing.current = false; objectTaskPreparing.current = false; objectTaskRunId.current = "";
+        setQuestionPreparationBusy(false); refreshAgentBusy();
+        if (refresh) await refreshReadingHistory();
+      }
     }
   }
   function useSelection(s: Selection, action: string) {
@@ -4155,7 +4285,7 @@ export default function App() {
       (objectTaskPreparing.current && (objectTaskRunId.current !== modelRunId || objectTaskCancelled.current)) ||
       workspaceChanging.current ||
       agentControl.current ||
-      !agentOperations.current.begin(operationId, "model", adapter)
+      !agentOperations.current.begin(operationId, "model", adapter, feedbackScope)
     )
       return false;
     operationModelRuns.current.set(operationId, { runId: modelRunId, workspaceId: getWorkspaceIdentity() || "" });
@@ -4384,11 +4514,23 @@ export default function App() {
       await withAgentControl(async () => {
         if (!workspaceId || workspaceId !== getWorkspaceIdentity() || workspaceChanging.current || !archived && readingStore.sessionId !== sessionId)
           throw Error("回答或工作区已变化，请重新核对本条回答后保存。");
-        if (!archived && !messages.some(item => item.id === message.id && (item.currentAttemptId || item.attemptId) === attemptId && item.text === message.text))
+        if (!archived && !messages.some(item => item.id === message.id && (item.currentAttemptId || item.attemptId) === attemptId && item.text === message.text && item.status === message.status && item.contextRecord?.modelRunId === record.modelRunId))
           throw Error("本条回答已有新生成尝试，请重新选择需要保存的回答。");
         if (!archived) await readingStore.flush();
+        const requireCurrentAnswer = () => {
+          const detail = readingStore.detail;
+          const currentMessage = detail.messages?.find((item: Row) => item.id === message.id);
+          const currentAttempt = detail.attempts?.find((item: Row) => item.id === attemptId && item.sessionId === sessionId && item.messageId === message.id);
+          const current = currentMessage && (currentMessage.currentAttemptId || currentMessage.attemptId) === attemptId &&
+            (attemptId ? currentAttempt && currentAttempt.text === message.text && currentAttempt.status === message.status &&
+              currentAttempt.contextRecord?.modelRunId === record.modelRunId :
+              currentMessage.text === message.text && currentMessage.status === message.status && currentMessage.contextRecord?.modelRunId === record.modelRunId);
+          if (workspaceId !== getWorkspaceIdentity() || workspaceChanging.current || !archived && (readingStore.sessionId !== sessionId || !current))
+            throw Error("回答或工作区已变化，请重新选择本条回答后保存。");
+        };
+        requireCurrentAnswer();
         const savedInput = archived ? input : structuredClone({ ...input, ...sessionAnswerSnapshot(message, input.record, readingStore.detail, sessionId) });
-        const noteId = await saveAgentAnswerNote((op, args) => callInWorkspace(workspaceId, op, args), savedInput);
+        const noteId = await saveAgentAnswerNote((op, args) => { requireCurrentAnswer(); return callInWorkspace(workspaceId, op, args); }, savedInput);
         if (workspaceId !== getWorkspaceIdentity()) return;
         await refreshLocalNotes(noteId);
         flash("本条回答与来源已保存为研究笔记。", { workspaceId, noteId, title: record.question || "研究回答" });
@@ -4463,20 +4605,37 @@ export default function App() {
 
   async function persistChat() {
     if (readingSave.draftConflict || readingSave.draftBackups?.length) { await reviewChatDraft(); return; }
+    const workspaceId = getWorkspaceIdentity();
+    const projectId = currentProjectRef.current;
+    const originalOwner = agentOperations.current.owner;
+    const originalSessionId = readingStore.sessionId;
+    let sessionId = originalSessionId;
+    const current = () => agentOperations.current.owner === originalOwner && workspaceId === getWorkspaceIdentity() && projectId === currentProjectRef.current &&
+      (!sessionId || sessionId === readingStore.sessionId) && !workspaceChanging.current;
     const input = inputOwnerReady ? { text: prompt, defaults: latestReadingInput.current } : draftOwnerInput.current;
     if (input) readingStore.draft(input.text, input.defaults);
-    await readingStore.flush();
+    const confirmation = await readingStore.flush({ reportUnconfirmed: true });
+    if (!current()) return;
+    sessionId = readingStore.sessionId;
+    if (!confirmation.confirmed || confirmation.sessionId !== sessionId)
+      throw Error("本地保存未确认，请先复制当前回答，再重试保存或核对历史记录。");
     if (!inputOwnerReady) setAgentDraftRetry(value => value + 1);
     await refreshReadingHistory();
-    const sessionId = readingStore.sessionId;
+    if (!current()) return;
     const saved = sessionId ? await call("reading.get", { sessionId }) : undefined;
+    if (!current()) return;
     if (saved?.note?.id) {
       readingStore.noteSaved(sessionId, saved);
       setDetailRefresh(value => value + 1);
-      setVaultNotes(entries(await call("notes.list")));
+      const notes = await call("notes.list");
+      if (!current()) return;
+      setVaultNotes(entries(notes));
       await refreshLocalNotes(saved.note.id);
-      void broadcastNoteSaved(saved.note.id, saved.note.paperId).catch(failure => setError("会话已保存，其他笔记窗口尚未收到更新 · " + errorText(failure)));
-      flash(`会话与草稿已保存到《${saved.note.title}》`, { workspaceId: getWorkspaceIdentity()!, noteId: saved.note.id, title: saved.note.title });
+      if (!current()) return;
+      void broadcastNoteSaved(saved.note.id, saved.note.paperId).catch(failure => {
+        if (current()) setError("会话已保存，其他笔记窗口尚未收到更新 · " + errorText(failure));
+      });
+      flash(`会话与草稿已保存到《${saved.note.title}》`, { workspaceId: workspaceId!, noteId: saved.note.id, title: saved.note.title });
     } else flash("会话与草稿已保存在本地。");
   }
   async function reviewChatDraft() {
@@ -5120,7 +5279,7 @@ export default function App() {
       await run("读取 Vault", async () =>
         setVaultNotes(entries(await call("notes.list"))),
       );
-    if (kind === "library") void loadLibrary();
+    if (kind === "library" && !localMode && activity === "library") void loadLibrary();
     if (kind === "diagnostics")
       await run("诊断", async () => {
         setDiagnostics(await call("doctor"));
@@ -5220,7 +5379,7 @@ export default function App() {
       await selectSection("summaries"); return;
     }
     if (kind === "library") {
-      if (tableLibrary) { await selectSection("library"); return; }
+      if (localMode || tableLibrary) { await selectSection("library"); return; }
       noteTabOpenRequest.current++;
       setActivity("library");
       if (!tab) setSection("library");
@@ -5814,6 +5973,7 @@ export default function App() {
           ))}
         </div>
         <div className="header-actions" data-tauri-drag-region="false">
+          <button disabled={!ready} onClick={() => { setCaptureTarget(undefined); setCaptureImportOpen(true); }}>导入网页采集</button>
           <button aria-label="打开 PDF" title="打开 PDF" onClick={() => void choosePdf()}>
             <Icon name="file" size={16} />
             <span className="header-open-label">打开 PDF</span>
@@ -5846,7 +6006,7 @@ export default function App() {
       <ActivityBar
         active={activity}
         preferences={settings[navigationPreferencesKey]}
-        onRefreshLibrary={() => void run("刷新文献库", refreshLibrary)}
+        onRefreshLibrary={() => localMode ? setLocalEpoch(n => n + 1) : void run("刷新文献库", refreshLibrary)}
         onTrash={() => void run("查看回收站", openLocalTrash)}
         libraryRefreshing={!ready || sourceSyncState.syncing || workspaceChanging.current}
         taskActivity={{ runningCount: taskActivity.runningCount || 0, unreadCount: taskActivity.unreadCount || 0 }}
@@ -6087,6 +6247,12 @@ export default function App() {
               <Icon name="library" size={13} /><span className="tab-title">文献列表</span>
             </button>
           </div>
+          {section === "library" && <div>
+            <button type="button" aria-pressed={localMode} disabled={!ready || captureImportOpen}
+              onClick={() => { libraryRequest.current++; setLocalMode(value => !value); }}>
+              <span className="tab-title">{localMode ? "返回来源库" : "本地文献库"}</span>
+            </button>
+          </div>}
           {tabs.map((t) => (
             <div
               key={t.id}
@@ -6125,9 +6291,11 @@ export default function App() {
           ))}
         </div>
         <NotificationStack />
+        {requestError?.scope === feedbackScope && <ActionFeedback key={requestError.id} message={"Agent · " + requestError.message}
+          kind="error" origin={null} onDismiss={() => setRequestError(undefined)} />}
         {error && <ActionFeedback key={error} message={error} origin={errorOrigin} kind="error" onDismiss={() => setError("")} />}
         {notice && (
-          <ActionFeedback key={notice} message={notice} origin={noticeOrigin} onDismiss={dismissNotice}>
+          <ActionFeedback key={noticeRevision} message={notice} origin={noticeOrigin} onDismiss={dismissNotice}>
             {savedNoteLink && <button title={savedNoteLink.title} onClick={() => {
               if (savedNoteLink.workspaceId === getWorkspaceIdentity()) void link("rwb://note/" + encodeURIComponent(savedNoteLink.noteId));
             }}>查看笔记</button>}
@@ -6315,7 +6483,24 @@ export default function App() {
               </> : <EmptyState title={vaultNotes.length ? "选择一条研究笔记" : "把阅读变成可追溯的笔记"} description={vaultNotes.length ? "在左栏选择笔记，查看正文、建议和双向链接。" : "从论文选文保存原文与页码，或新建研究笔记。"} action={<button onClick={() => void openNote()}>新建 / 打开论文笔记</button>} />}
             </div>
           )}
-          {section === "library" && tableLibrary && (
+          {captureImportOpen && ready && workspaceInfo?.id && workspaceInfo.id === getWorkspaceIdentity() && (
+            <Suspense fallback={<p>正在打开采集入口…</p>}>
+              <CaptureImportDialog key={workspaceNamespace} workspaceId={workspaceInfo.id}
+                selected={captureTarget ?? (localMode ? undefined : selected)}
+                onClose={() => { setCaptureImportOpen(false); setCaptureTarget(undefined); }}
+                onImported={paper => {
+                  setCaptureTarget(paper);
+                  setLocalEpoch(n => n + 1);
+                  if (section === "library") setLocalMode(true);
+                }} models={host.models} onSummary={(paperId,attachmentKey) => host.openSummary({papers:[attachmentKey?{paperId,attachmentKey}:paperId]})} />
+            </Suspense>
+          )}
+          {section === "library" && localMode && ready && workspaceInfo?.id && workspaceInfo.id === getWorkspaceIdentity() && (
+            <LocalLibraryPanel key={JSON.stringify([workspaceInfo.id, localEpoch])} workspaceId={workspaceInfo.id}
+              onOpenPaper={id => { if (workspaceInfo.id === getWorkspaceIdentity()) void openPaperById(id); }}
+              onPdf={paper => { setCaptureTarget(paper); setCaptureImportOpen(true); }} />
+          )}
+          {section === "library" && !localMode && tableLibrary && (
             <LibraryTable
               papers={papers} total={total} offset={offset} selectedId={selected?.id} checkedIds={checked}
               preferences={libraryPreferences} saving={libraryPreferencesSaving} loading={busy === "读取文献"}
@@ -6327,7 +6512,7 @@ export default function App() {
               onSummary={() => host.openSummary({ papers: checked })} onRefresh={() => void loadLibrary(offset)}
             />
           )}
-          {section === "library" && !tableLibrary && (
+          {section === "library" && !localMode && !tableLibrary && (
             <div className="section library-home">
               <h2>开始阅读</h2>
               {settings.showGettingStarted !== false && (
@@ -6883,6 +7068,8 @@ export default function App() {
               onLink={link}
               host={host}
               agentConnectionPanel={agentConnectionPanel}
+              onRefreshAgentModels={kind => modelDirectoryService.refresh(kind)}
+              agentModelDirectoryKey={modelDirectoryRevision}
               panels={{
                 discovery: workspaceInfo?.id ? <SearchServicesPanel workspaceId={workspaceInfo.id} /> : undefined,
                 translate: <TranslateSettings host={host} />,
@@ -6981,14 +7168,16 @@ export default function App() {
             <ModelRunActivity models={host.models} saved={archivedAgentRun.observedActivity} />
             {record?.question && <div className="message user"><Markdown text={record.question} onLink={host.openLink} /></div>}
             <GenerationRecord audit={archivedAgentRun.result?.generation} />
-            <BusinessTaskResult host={host} runId={archivedAgentRun.id} workspaceId={getWorkspaceIdentity() || ""} result={archivedAgentRun.result} enabled={Boolean(record?.agentTask?.businessTools)} onLink={host.openLink}><Markdown text={display?.markdown || annotateAnswer(archivedAgentRun.result?.text || archivedAgentRun.error?.message || "此记录没有保存回答正文。", record, [])} raw={Boolean(display)} onLink={href => {
+            <BusinessTaskResult host={host} runId={archivedAgentRun.id} workspaceId={getWorkspaceIdentity() || ""} result={archivedAgentRun.result} enabled={Boolean(record?.agentTask?.businessTools)} onLink={host.openLink}><Markdown answerPhase="final" text={display?.markdown || annotateAnswer(archivedAgentRun.result?.text || archivedAgentRun.error?.message || "此记录没有保存回答正文。", record, [])} raw={Boolean(display)} onLink={href => {
               const followed = followCitation(href, record, [], { openAttachment: (ref, target) => void openHistoricalAttachment(record, [], ref, target), openLink: host.openLink, notice: flash });
-              if (followed.reveal) setReveal({ index: -1, mark: { reference: followed.reveal, at: Date.now() } });
+              if (followed.reveal) setReveal({ owner: answerEvidenceOwner(undefined, archivedAgentRun.id), index: -1, mark: { reference: followed.reveal, at: Date.now() } });
             }} /></BusinessTaskResult>
             {display && <details className="agent-original-reply"><summary>原始回复</summary><pre>{display.originalText}</pre></details>}
+            <div className="answer-actions">
             <button onClick={() => void run("复制历史回答", async () => { await navigator.clipboard.writeText(archivedAgentRun.result?.text || ""); flash("回答已复制"); })}>复制</button>
             {record && archivedAgentRun.result?.text && <button disabled={!ready || agentBusy || Boolean(agentState.turnId) || answerSaveBusy || noteAppendBusy || localDeletionBusy} onClick={() => void run("保存历史回答笔记", () => saveWorkbenchAnswer(runAnswerMessage(archivedAgentRun), record, [], true))}>保存为研究笔记</button>}
-            {record && <AgentContextUsed record={record} answer={archivedAgentRun.result?.text || ""} generation={archivedAgentRun.result?.generation} host={{ ...host, openAttachment: (ref, target) => void openHistoricalAttachment(record, [], ref, target) }} disabled={true} reveal={reveal?.index === -1 ? reveal.mark : undefined} onAction={() => {}} />}
+            {record && <AgentContextUsed key={archivedAgentRun.id} record={record} answer={archivedAgentRun.result?.text || ""} generation={archivedAgentRun.result?.generation} host={{ ...host, openAttachment: (ref, target) => void openHistoricalAttachment(record, [], ref, target) }} disabled={true} reveal={reveal?.index === -1 && reveal.owner === answerEvidenceOwner(undefined, archivedAgentRun.id) ? reveal.mark : undefined} onAction={() => {}} />}
+            </div>
             <details><summary>原任务说明</summary><pre>{archivedAgentRun.request?.prompt || "未保存任务说明"}</pre></details>
             <p>此记录保留完整回答和原资料快照。未核验原会话；继续研究可新建对话并重新选择资料。</p>
           </section>;
@@ -7025,12 +7214,16 @@ export default function App() {
             const records = messages.map((m) =>
               m.role === "user" ? recordOf(m) : undefined,
             );
+            const parents = messages.map(m => m.role === "assistant" ? readingQuestionIndex(messages, m) : -1);
+            const recovered = resolvedFailures(messages, retryOf.current, parents, projectToolReply);
             return messages.map((m, i) => {
-              const asked = m.role === "assistant" ? readingQuestionIndex(messages, m) : -1;
+              const asked = parents[i];
               const record = recordOf(m) || (asked >= 0 ? records[asked] : undefined);
               if ((record?.progressiveProject === true || record?.progressivePaper === true) &&
                 (m.role === "user" && ((record.projectToolRound || 0) > 0 || (record.paperToolRound || 0) > 0) ||
-                  m.role === "assistant" && projectToolReply(m.text || ""))) return null;
+                  m.role === "assistant" && ["generating", "completed"].includes(m.status) && !m.error &&
+                    !["failed", "interrupted", "partial", "cancelled"].includes(m.streamActivity?.execution?.status || m.streamActivity?.status) &&
+                    !m.streamActivity?.error && projectToolReply(m.text || ""))) return null;
               const proposalDisplay = agentMessageProposalDisplay(m);
               const earlier =
                 m.role === "assistant"
@@ -7038,11 +7231,8 @@ export default function App() {
                       .slice(0, Math.max(asked, 0))
                       .filter((entry): entry is ContextRecord => Boolean(entry))
                   : [];
-              return (
-                <div key={m.id || i} className={"message " + m.role} data-status={m.status} data-message-id={m.id} data-attempt-id={m.currentAttemptId || m.attemptId} data-model-run-id={record?.modelRunId} data-parent-message-id={m.parentMessageId} data-message-index={i}>
-                  <div className="message-heading"><small>{m.role === "user" ? "问题" : "回答"}</small>
-                    {m.role === "assistant" && m.text?.trim() && !["completed", "generating"].includes(m.status) && <span className="answer-state">{answerStatus(m.status)}</span>}
-                    {m.role === "assistant" && m.id && ["failed", "cancelled", "interrupted"].includes(m.status) && <button disabled={agentBusy || Boolean(agentState.turnId)} onClick={() => {
+              const resolved = recovered.has(m);
+              const retry = m.role === "assistant" && m.id && ["failed", "cancelled", "interrupted"].includes(m.status) && <button type="button" disabled={agentBusy || Boolean(agentState.turnId)} onClick={() => {
                       const question = asked >= 0 ? messages[asked]?.text : undefined;
                       if (!question || !record) { setError("此旧记录没有完整资料快照，请核对资料后新建问题。"); return; }
                       if (objectTaskRef.current) {
@@ -7050,15 +7240,58 @@ export default function App() {
                         if (!frozen || agentTaskKey(frozen) !== agentTaskKey(objectTaskRef.current)) { setError("失败任务与当前对象不同，请从任务历史打开原对象。"); return; }
                         void sendObjectTask(question, record);
                       } else void send(question, agentCtx, context, false, m.id, record);
-                    }}>重试</button>}
+                    }}>重试</button>;
+              const attempts = m.role === "assistant" && m.id ? (readingStore.detail.attempts || []).filter((attempt: Row) => attempt.messageId === m.id) : [];
+              const history = attempts.length > 1 && <details className="attempt-history"><summary>查看生成尝试 ({attempts.length})</summary><div>{attempts.map((attempt: Row) => <section key={attempt.id}><small>{answerStatus(attempt.status)}</small><Markdown answerPhase={attempt.status === "generating" ? "generating" : "final"} text={attempt.text || "未生成内容"} /><GenerationRecord audit={attempt.generation} /></section>)}</div></details>;
+              const sources = m.role === "assistant" && record && (
+                    <AgentContextUsed
+                      key={m.currentAttemptId || m.attemptId || m.id}
+                      record={record}
+                      generation={m.generation}
+                      answer={m.text}
+                      earlier={earlier}
+                      host={{ ...host, openAttachment: (ref, target) => void openHistoricalAttachment(record, earlier, ref, target) }}
+                      onAction={(action) => void contextAction(action)}
+                      onReadSections={(request) => void readSections(request)}
+                      reveal={reveal?.index === i && reveal.owner === answerEvidenceOwner(m, record?.modelRunId) ? reveal.mark : undefined}
+                      disabled={agentBusy || Boolean(agentState.turnId)}
+                    />
+                  );
+              const activity = sanitizeAgentStreamActivity(m.streamActivity);
+              const compact = m.role === "assistant" && (m.status === "failed" || (m.status === "completed" && m.text?.trim()))
+                && !["running", "generating", "partial", "interrupted", "cancelled"].includes(activity?.execution?.status || activity?.status || "")
+                && !(m.status === "completed" && (activity?.error || activity?.execution?.status === "failed" || activity?.status === "failed"));
+              const save = activity?.execution?.save;
+              const count = activity?.eventCount || activity?.events?.length || attempts.length || 1;
+              const log = compact && <>
+                {save && !["saved", "not-started"].includes(save.status) && <span role="status">{executionSaveLabels[save.status]}</span>}
+                {activity?.observability && <span role="status">{activity.observability}</span>}
+                {(activity || history || resolved || (!record && m.generation)) && <AnswerDisclosure key={m.currentAttemptId || m.attemptId || m.status} label={`执行记录（${count}）${resolved ? " · 重试已成功" : ""}`}>
+                  <AgentStreamActivity status={m.status} text={m.text} activity={m.streamActivity} agentName={agentName(latestAgentState.current)} disclosed />
+                  {resolved && retry}
+                  {!record && <GenerationRecord audit={m.generation} />}
+                  {history}
+                </AnswerDisclosure>}
+              </>;
+              return (
+                <div key={m.id || i} className={"message " + m.role} data-status={m.status} data-recovered={resolved || undefined} data-message-id={m.id} data-attempt-id={m.currentAttemptId || m.attemptId} data-model-run-id={record?.modelRunId} data-parent-message-id={m.parentMessageId} data-message-index={i}>
+                  <div className="message-heading">
+                    {(!resolved || !compact) && <small>{m.role === "user" ? "问题" : m.status === "failed" && !m.text?.trim() ? "未获得回答 · 调用失败" : "回答"}</small>}
+                    {!m.text?.trim() && compact && log}
+                    {m.role === "assistant" && m.text?.trim() && !["completed", "generating"].includes(m.status) && <span className="answer-state">{answerStatus(m.status)}</span>}
+                    {(!resolved || !compact) && retry}
                   </div>
-                  {m.role === "assistant" && <AgentStreamActivity status={m.status} text={m.text} activity={m.streamActivity} agentName={agentName(latestAgentState.current)} />}
+                  {m.role === "assistant" && retryVisible(retryOwner, agentOperations.current.owner, feedbackScope, m.uiOperationId, agentBusy) &&
+                     <div role="status">Agent 正在重试当前任务…</div>}
+                  {m.role === "assistant" && !compact && <AgentStreamActivity status={m.status} text={m.text} activity={m.streamActivity} agentName={agentName(latestAgentState.current)} />}
                   <div className="message-body"><BusinessTaskResult host={host} runId={record?.modelRunId} workspaceId={getWorkspaceIdentity() || ""} enabled={Boolean(m.role === "assistant" && m.status !== "generating" && record?.agentTask?.businessTools)} onLink={host.openLink}><Markdown
                     text={
                       m.role === "assistant"
                         ? proposalDisplay?.markdown ?? annotateAnswer(m.text, record, earlier)
                         : m.text
                     }
+                    answerPhase={m.role === "assistant" ? (m.status === "generating" ? "generating" : "final") : undefined}
+                    bodyOwner={m.role === "assistant" && !proposalDisplay ? { messageId: m.id, attemptId: m.currentAttemptId || m.attemptId || "", runId: record?.modelRunId || "" } : undefined}
                     raw={Boolean(proposalDisplay)}
                     onLink={
                       m.role === "assistant"
@@ -7075,6 +7308,7 @@ export default function App() {
                             );
                             if (followed.reveal)
                               setReveal({
+                                owner: answerEvidenceOwner(m, record?.modelRunId),
                                 index: i,
                                 mark: {
                                   reference: followed.reveal,
@@ -7094,19 +7328,32 @@ export default function App() {
                       if (input) input.setSelectionRange(input.value.length, input.value.length);
                     }}>继续追问</button>
                     <button onClick={() => void run("复制回答", async () => { await navigator.clipboard.writeText(m.text); flash("回答已复制"); })}>复制</button>
+                    {sources}
                     {record && <button className="answer-workbench-save" disabled={!ready || agentBusy || Boolean(agentState.turnId) || answerSaveBusy || noteAppendBusy || localDeletionBusy} onClick={() => void run("保存回答笔记", () => saveWorkbenchAnswer(m, record, earlier))}>保存为研究笔记</button>}
                     {record?.context?.bundleKind === "project" && <button disabled={!ready || agentBusy || noteAppendBusy} onPointerDown={event => event.preventDefault()} onClick={() => {
                       const selected = window.getSelection();
-                      const message = selected?.anchorNode?.parentElement?.closest<HTMLElement>("[data-message-id]");
                       const text = selected?.toString().trim();
-                      if (!text || message?.dataset.messageId !== m.id) { flash("请先在这条回答中选中要保存的片段及引用。"); return; }
-                      const fragment = selected!.getRangeAt(0).cloneContents();
+                      const reject = () => flash("请只在这条回答的同一段 Markdown 正文中选中片段及引用。");
+                      if (!selected || selected.rangeCount !== 1 || selected.isCollapsed || !text) { reject(); return; }
+                      const range = selected.getRangeAt(0);
+                      const element = (node: Node) => node.nodeType === 1 ? node as Element : node.parentElement;
+                      const start = element(range.startContainer)?.closest<HTMLElement>("[data-answer-markdown]");
+                      const end = element(range.endContainer)?.closest<HTMLElement>("[data-answer-markdown]");
+                      const message = start?.closest<HTMLElement>("[data-message-id]");
+                      const attemptId = m.currentAttemptId || m.attemptId || "", runId = record.modelRunId || "";
+                      if (range.collapsed || !start || !message || !m.id || start !== end || start.dataset.answerMessageId !== m.id ||
+                        start.dataset.answerAttemptId !== attemptId || start.dataset.answerRunId !== runId ||
+                        message.dataset.messageId !== m.id || (message.dataset.attemptId || "") !== attemptId ||
+                        (message.dataset.modelRunId || "") !== runId) { reject(); return; }
+                      const fragment = range.cloneContents();
+                      if (fragment.querySelectorAll("button,input,select,textarea,summary,details,[role='button']").length) { reject(); return; }
                       const references = Array.from(fragment.querySelectorAll<HTMLAnchorElement>('a[href^="rwb://cite/"]')).map(anchor => anchor.getAttribute("href")!.slice("rwb://cite/".length)).filter(mark => /^P\d{1,4}$/.test(mark));
                       const retained = [...new Set(references)].filter(mark => !text.includes(`[${mark}]`));
                       void run("保存项目回答片段", () => saveWorkbenchAnswer(m, record, earlier, false, text + (retained.length ? `\n\n${retained.map(mark => `[${mark}]`).join(" ")}` : "")));
                     }}>保存选中片段</button>}
                     {m.id && readingSave.session?.noteId && <button aria-expanded={openThought === thoughtKey(m.id)} disabled={!ready || noteAppendBusy || answerSaveBusy} onClick={() => openReadingThought(m.id)}>记录想法</button>}
                     {m.id && (m.currentAttemptId || m.attemptId) && <button className="answer-zotero-save" disabled={!ready || agentBusy || Boolean(agentState.turnId) || answerSaveBusy || noteAppendBusy} onClick={() => void run("预览 Zotero 子笔记", () => openAnswerSave(m))}>{answerExports.some(record => record.messageId === m.id && record.attemptId === (m.currentAttemptId || m.attemptId)) ? "查看 Zotero 保存" : "保存到 Zotero"}</button>}
+                    {log}
                   </div>}
                   {m.role === "assistant" && m.id && openThought === thoughtKey(m.id) && <InlineReadingThought value={thoughtDrafts[thoughtKey(m.id)] || ""} onChange={text => editThought(thoughtKey(m.id), text)} onSave={() => void saveReadingThought(m)} onCancel={() => setOpenThought("")} saving={noteAppendBusy} error={thoughtError} />}
                   {m.role === "assistant" && (() => {
@@ -7114,21 +7361,10 @@ export default function App() {
                     const last = records.sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt))).at(-1);
                     return last ? <p className="answer-save-result" title={`目标 ${last.parentKey || last.targetPaperId} · 笔记 ${last.noteKey || "尚未取得标识"}`}>{last.needsVerification ? "Zotero 保存结果待核对" : last.lastVerified ? "上次已确认保存到 Zotero" : last.state === "written" ? "上次已收到 Zotero 保存回执" : "上次 Zotero 保存未完成"}</p> : null;
                   })()}
-                  {m.role === "assistant" && !record && <GenerationRecord audit={m.generation} />}
-                  {m.role === "assistant" && (readingStore.detail.attempts || []).filter((attempt: Row) => attempt.messageId === m.id).length > 1 && <details className="attempt-history"><summary>查看生成尝试 ({(readingStore.detail.attempts || []).filter((attempt: Row) => attempt.messageId === m.id).length})</summary><div>{(readingStore.detail.attempts || []).filter((attempt: Row) => attempt.messageId === m.id).map((attempt: Row) => <section key={attempt.id}><small>{answerStatus(attempt.status)}</small><Markdown text={attempt.text || "未生成内容"} /><GenerationRecord audit={attempt.generation} /></section>)}</div></details>}
-                  {m.role === "assistant" && record && m.text?.trim() && (
-                    <AgentContextUsed
-                      record={record}
-                      generation={m.generation}
-                      answer={m.text}
-                      earlier={earlier}
-                      host={{ ...host, openAttachment: (ref, target) => void openHistoricalAttachment(record, earlier, ref, target) }}
-                      onAction={(action) => void contextAction(action)}
-                      onReadSections={(request) => void readSections(request)}
-                      reveal={reveal?.index === i ? reveal.mark : undefined}
-                      disabled={agentBusy || Boolean(agentState.turnId)}
-                    />
-                  )}
+                  {m.role === "assistant" && !compact && <>{!record && <GenerationRecord audit={m.generation} />}{history}</>}
+                  {m.role === "assistant" && m.status === "generating" && record && m.text?.trim() && <div className="answer-actions">
+                    {sources}
+                  </div>}
                 </div>
               );
             });
@@ -7220,7 +7456,8 @@ export default function App() {
             </label>}
           <NativeAgentChoice call={call} value={nativeTarget} onChange={setNativeTarget} disabled={agentBusy || Boolean(agentState.turnId) || contextAnalysisBusy} />
           {!nativeTarget && <AgentModelChoice option={agentChoiceOption} value={agentRequestGeneration} defaults={agentGeneration} onChange={changeAgentRequestGeneration}
-            disabled={agentBusy || Boolean(agentState.turnId) || contextAnalysisBusy} receipt={messages.filter(message => message.role === "assistant").at(-1)?.generation} />}
+            disabled={agentBusy || Boolean(agentState.turnId) || contextAnalysisBusy} receipt={messages.filter(message => message.role === "assistant").at(-1)?.generation}
+            onRefresh={async () => { await run("刷新可用模型", () => modelDirectoryService.refresh()); }} refreshing={modelDirectoryStatus.loading} refreshProblem={modelDirectoryStatus.problem} />}
           {!nativeTarget && <button disabled={agentBusy || Boolean(agentState.turnId) || contextAnalysisBusy || !agentDisplayedGeneration.model} onClick={() => void run("保存问答默认设置", saveAgentRequestDefaults)}>保存为问答默认</button>}
           <button onClick={() => { setSettingsCategory("diagnostics"); void selectSection("diagnostics"); }}>打开 Agent 连接诊断</button>
         </div>}

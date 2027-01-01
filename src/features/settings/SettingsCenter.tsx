@@ -70,6 +70,8 @@ type Props = {
   /** Shell services. Without them the inference test is not offered. */
   host?: WorkbenchHost;
   agentConnectionPanel?: ReactNode;
+  onRefreshAgentModels?: (agentKind: "codex" | "claude-code") => Promise<Row | undefined>;
+  agentModelDirectoryKey?: number;
   /** Existing workspace layout controls save directly through their own workspace service. */
   appearanceLayout?: ReactNode;
   /**
@@ -826,7 +828,7 @@ export default function SettingsCenter(props: Props) {
                 onNotice={onNotice}
               />
               <AgentQuickPromptsPanel value={draft[agentQuickPromptsKey]} onChange={value => change(agentQuickPromptsKey, value)} commands={registeredCommands} disabled={saving} />
-              <GenerationSettings settings={draft} onChange={change} connectionKey={`${agent?.connected}:${agent?.agentKind}:${agent?.adapter}:${agent?.backendInstance}:${agent?.model}:${agent?.modelCount}`} />
+              <GenerationSettings settings={draft} onChange={change} onRefreshAgentModels={props.onRefreshAgentModels} directoryRevision={props.agentModelDirectoryKey} connectionKey={`${agent?.connected}:${agent?.agentKind}:${agent?.adapter}:${agent?.backendInstance}:${agent?.model}:${agent?.modelCount}`} />
               <CustomCommandsPanel key={`${workspaceId}:${draftReset}`} value={draft[agentCommandsKey]} onChange={value => change(agentCommandsKey, value)} commands={registeredCommands} skills={availableCommandSkills} templates={commandTemplates} disabled={saving || commandResourcesLoading} />
               {commandResourcesError && <p role="alert" className="settings-alert">{commandResourcesError}。已有命令保持原样，请重新读取后核对关联项。</p>}
               <button type="button" disabled={saving || commandResourcesLoading} onClick={() => void loadCommandResources()}>{commandResourcesLoading ? "正在读取 Skill 与模板…" : "重新读取 Skill 与模板"}</button>

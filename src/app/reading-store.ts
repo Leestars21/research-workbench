@@ -8,7 +8,19 @@ import {
   type ReadingDraftBackup, type ReadingDraftStorage, type ReadingSessionFieldsConflict,
 } from "./reading-draft.ts";
 
+export const readingHeader = {
+  idle: ["尚未开始", "尚未开始会话"],
+  pending: ["会话待保存", "新修改待保存"],
+  generating: ["生成中", "生成中"],
+  warning: ["保存曾失败", "生成期间保存曾失败，请保留当前窗口，等待最终保存确认"],
+  failed: ["会话保存失败", "保存失败，内容仍在当前窗口，请重试保存"],
+  unconfirmed: ["保存未确认", "本地记录与当前回答不一致，请先复制回答，再核对历史记录"],
+  conflict: ["会话草稿冲突", "草稿冲突待处理 · 副本已保存"],
+  saved: ["会话已保存", "会话与输入已保存"],
+} as const;
+
 export type ReadingSaveState = {
+  header?: keyof typeof readingHeader;
   session?: Row;
   saving: boolean;
   saved: boolean;
@@ -19,9 +31,24 @@ export type ReadingSaveState = {
   draftBackups?: ReadingDraftBackup[];
   backupWarning?: string;
 };
+export type ReadingSaveConfirmation = {
+  confirmed: boolean;
+  sessionId: string;
+  attemptId?: string;
+  sequence?: number;
+  currentAttempt?: boolean;
+  error?: string;
+};
 type Packet = Row & { sessionId: string; attemptId: string; sequence: number; text: string; status: ReadingAttemptStatus };
 type DraftPacket = ReadingDraftBackup & { text: string; defaults: Row };
-type Stream = { sessionId: string; messageId: string; sequence: number; text: string; status: ReadingAttemptStatus; generation?: Row; streamActivity?: AgentStreamActivityState; providerBaseline: Row; pending?: Packet; timer?: ReturnType<typeof setTimeout> };
+type Stream = {
+  confirmed?: number;
+  writeFailed?: boolean;
+  unconfirmed?: boolean;
+  receiptFailed?: boolean;
+  receiptUnconfirmed?: boolean;
+  receiptCurrent?: boolean;
+  sessionId: string; messageId: string; sequence: number; text: string; status: ReadingAttemptStatus; generation?: Row; streamActivity?: AgentStreamActivityState; providerBaseline: Row; pending?: Packet; timer?: ReturnType<typeof setTimeout> };
 type ReceiptPacket = { sessionId: string; attemptId: string; receipt: Row; generation?: Row; contextRecord?: Row };
 const terminal = new Set<ReadingAttemptStatus>(["completed", "failed", "cancelled", "interrupted", "superseded"]);
 
@@ -51,6 +78,28 @@ export function createReadingStore(deps: {
   let draftTimer: ReturnType<typeof setTimeout> | undefined;
   const streams = new Map<string, Stream>();
   const receipts = new Map<string, ReceiptPacket>();
+  // Display only. A packet leaves pending before its serialized write even starts.
+  const latestAttempt = new Map<string, string>();
+  const writingDrafts = new Set<DraftPacket>();
+  let draftFailed = false;
+  function headerFor(view: ReadingSaveState): keyof typeof readingHeader {
+    if (view.draftConflict) return "conflict";
+    const id = view.session?.id;
+    if (!id) {
+      if (draftFailed || view.error && (draft || creatingId)) return "failed";
+      return draft || view.saving && creatingId ? "pending" : "idle";
+    }
+    const operation = latestAttempt.get(id);
+    const stream = operation ? streams.get(operation) : undefined;
+    if (draftFailed || stream?.receiptFailed) return "failed";
+    if (stream?.receiptUnconfirmed) return "unconfirmed";
+    if (stream && !terminal.has(stream.status)) return stream.writeFailed ? "warning" : "generating";
+    if (stream?.unconfirmed) return "unconfirmed";
+    if (stream?.writeFailed) return "failed";
+    if (draft || writingDrafts.size || (view.draftBackups?.length || 0) > 1 ||
+        (operation && receipts.has(operation)) || (stream && stream.confirmed !== stream.sequence)) return "pending";
+    return "saved";
+  }
   let resolutionRequest: { args: Row; packet: DraftPacket } | undefined;
   let resolving: Promise<Row | undefined> | undefined;
   function packetStorage(packet: ReadingDraftBackup): ReadingDraftStorage | undefined {
@@ -116,10 +165,34 @@ export function createReadingStore(deps: {
   function pendingWrites() {
     return Boolean(draft || state.draftConflict || receipts.size || [...streams.values()].some(stream => stream.pending));
   }
+  function operationConfirmation(operationId: string): ReadingSaveConfirmation {
+    const stream = streams.get(operationId);
+    if (!stream) return { confirmed: false, sessionId: "", attemptId: operationId };
+    const currentAttempt = latestAttempt.get(stream.sessionId) === operationId && stream.receiptCurrent !== false;
+    return {
+      sessionId: stream.sessionId, attemptId: operationId, sequence: stream.sequence, currentAttempt,
+      confirmed: currentAttempt && stream.confirmed === stream.sequence && !stream.pending &&
+        !stream.unconfirmed && (!stream.writeFailed || !terminal.has(stream.status)) && !stream.receiptFailed &&
+        !stream.receiptUnconfirmed && !receipts.has(operationId),
+    };
+  }
+  function currentConfirmation(): ReadingSaveConfirmation {
+    const sessionId = state.session?.id || "";
+    const operationId = latestAttempt.get(sessionId);
+    const result = operationId ? operationConfirmation(operationId) : { confirmed: true, sessionId };
+    return { ...result, confirmed: result.confirmed && !draft && !writingDrafts.size &&
+      !draftFailed && !state.draftConflict && (state.draftBackups?.length || 0) <= 1 };
+  }
   function saved(patch: Partial<ReadingSaveState> = {}) {
-    change({ ...patch, saving: false, saved: !pendingWrites(), savedAt: new Date().toISOString(), error: undefined });
+    const operationId = latestAttempt.get(state.session?.id || "");
+    const stream = operationId ? streams.get(operationId) : undefined;
+    const confirmed = !pendingWrites() && (!operationId || operationConfirmation(operationId).confirmed);
+    const clearError = !pendingWrites() && !stream?.unconfirmed && !stream?.receiptUnconfirmed && !stream?.receiptFailed;
+    change({ ...patch, saving: false, saved: confirmed,
+      ...(confirmed ? { savedAt: new Date().toISOString() } : {}), ...(clearError ? { error: undefined } : {}) });
   }
   function change(patch: Partial<ReadingSaveState>) {
+    patch.header = headerFor({ ...state, ...patch });
     if (Object.entries(patch).every(([key, value]) => state[key as keyof ReadingSaveState] === value)) return;
     state = { ...state, ...patch };
     deps.changed(state);
@@ -171,6 +244,7 @@ export function createReadingStore(deps: {
       return;
     }
     draft = undefined;
+    writingDrafts.add(pending);
     try {
       if (!state.session?.id) await ensure({ ...pending.defaults, id: pending.sessionId });
       await serial(async () => {
@@ -211,8 +285,13 @@ export function createReadingStore(deps: {
       });
     } catch (error) {
       if (!draft) draft = pending;
+      draftFailed = true;
       failed(error);
       throw error;
+    } finally {
+      writingDrafts.delete(pending);
+      if (!draft) draftFailed = false;
+      change({});
     }
   }
   async function flushStream(operationId: string) {
@@ -226,15 +305,32 @@ export function createReadingStore(deps: {
       await serial(async () => {
         change({ saving: true, saved: false });
         const result = await deps.call("reading.event", packet);
-        acceptSession(result.session);
-        if (packet.sessionId === state.session?.id && result.attempt) {
+        const attempt = result.attempt;
+        const matches = attempt?.id === operationId && attempt.sessionId === packet.sessionId &&
+          attempt.sequence === packet.sequence && attempt.text === packet.text && attempt.status === packet.status &&
+          result.currentAttempt !== false;
+        if (packet.sequence === stream.sequence) {
+          // Rust also returns successful IPC responses for ignored/duplicate events.
+          stream.unconfirmed = !matches || result.localSaved === false;
+          if (!stream.unconfirmed) {
+            stream.confirmed = packet.sequence;
+            if (terminal.has(packet.status)) stream.writeFailed = false;
+          } else {
+            stream.writeFailed = true;
+            // An IPC response may describe an ignored event rather than this packet.
+            if (!stream.pending || stream.pending.sequence < packet.sequence) stream.pending = packet;
+          }
+        }
+        if (matches && packet.sessionId === state.session?.id) acceptSession(result.session);
+        if (matches && packet.sessionId === state.session?.id && result.attempt) {
           details.attempts = [...(details.attempts || []).filter((entry: Row) => entry.id !== result.attempt.id), result.attempt];
         }
-        if (packet.sessionId === state.session?.id) acceptNote(result.note);
-        if (packet.sessionId === state.session?.id && result.projection) details.projection = result.projection;
-        saved({ projection: packet.sessionId === state.session?.id ? result.projection || state.projection : state.projection });
+        if (matches && packet.sessionId === state.session?.id) acceptNote(result.note);
+        if (matches && packet.sessionId === state.session?.id && result.projection) details.projection = result.projection;
+        saved({ projection: matches && packet.sessionId === state.session?.id ? result.projection || state.projection : state.projection });
       });
     } catch (error) {
+      stream.writeFailed = true;
       const queued = streams.get(operationId)?.pending;
       if (!queued || queued.sequence < packet.sequence) stream.pending = packet;
       failed(error);
@@ -249,7 +345,7 @@ export function createReadingStore(deps: {
         : (await deps.call("reading.get", { sessionId })).session);
       const result = await saveReadingSessionFields(deps.call, { sessionId, baseline: baseline || {}, fields: { providerThreadId, historyReplayRequired, ...(providerConversation ? { providerConversation } : {}) } });
       if (!result.saved) throw Error("模型会话已被另一窗口改动，原请求回执已保留；请明确重新连接后继续。");
-      acceptSession(result.session);
+      if (sessionId === state.session?.id) acceptSession(result.session);
       return result.session;
     });
   }
@@ -258,21 +354,37 @@ export function createReadingStore(deps: {
     if (!packet) return;
     try {
       const result = await serial(() => deps.call("reading.receipt", packet));
-      acceptSession(result.session);
-      if (packet.sessionId === state.session?.id) {
-        if (result.attempt) details.attempts = [...(details.attempts || []).filter((entry: Row) => entry.id !== result.attempt.id), result.attempt];
-        acceptNote(result.note);
-        if (result.projection) details.projection = result.projection;
+      const matches = result.localSaved === true && result.attempt?.id === operationId &&
+        result.attempt?.sessionId === packet.sessionId;
+      const currentAttempt = matches && result.currentAttempt !== false;
+      if (matches && packet.sessionId === state.session?.id) {
+        acceptSession(result.session);
+        details.attempts = [...(details.attempts || []).filter((entry: Row) => entry.id !== result.attempt.id), result.attempt];
+        if (currentAttempt) {
+          acceptNote(result.note);
+          if (result.projection) details.projection = result.projection;
+        }
       }
       const providerThreadId = packet.receipt.threadId || packet.receipt.sessionId;
-      if (providerThreadId && result.currentAttempt !== false) {
+      if (providerThreadId && currentAttempt) {
         const savedProvider = await saveProvider(packet.sessionId, providerThreadId, packet.sessionId === state.session?.id && Boolean(state.session?.historyReplayRequired), streams.get(operationId)?.providerBaseline, packet.receipt.conversation);
         const stream = streams.get(operationId);
         if (savedProvider && stream) stream.providerBaseline = savedProvider;
       }
-      if (receipts.get(operationId) === packet) receipts.delete(operationId);
-      saved({ projection: packet.sessionId === state.session?.id ? result.projection || state.projection : state.projection });
+      if (receipts.get(operationId) === packet) {
+        const owner = streams.get(operationId);
+        if (owner) {
+          owner.receiptFailed = false;
+          owner.receiptUnconfirmed = !currentAttempt;
+          owner.receiptCurrent = currentAttempt;
+        }
+        // A confirmed archived receipt is retained in history, not claimed as current.
+        if (matches) receipts.delete(operationId);
+      }
+      saved({ projection: currentAttempt && packet.sessionId === state.session?.id ? result.projection || state.projection : state.projection });
     } catch (error) {
+      const owner = streams.get(operationId);
+      if (owner && receipts.get(operationId) === packet) owner.receiptFailed = true;
       failed(error);
       throw error;
     }
@@ -309,17 +421,25 @@ export function createReadingStore(deps: {
     if (!stream.timer) stream.timer = setTimeout(() => { stream.timer = undefined; void flushStream(operationId).catch(() => undefined); }, interval);
     return true;
   }
-  async function flush() {
+  async function flush(options: { reportUnconfirmed?: boolean } = {}) {
+    const report = (confirmation: ReadingSaveConfirmation) => {
+      if (!confirmation.confirmed && !options.reportUnconfirmed)
+        throw Object.assign(Error("本地保存未确认，请保留当前回答并重试保存。"), { confirmation });
+      return confirmation;
+    };
     if (resolving) await resolving;
     for (let pass = 0; pass < 8; pass += 1) {
       await flushDraft();
       for (const operationId of streams.keys()) await flushStream(operationId);
       for (const operationId of receipts.keys()) await flushReceipt(operationId);
       await chain;
+      const confirmation = currentConfirmation();
       if (!pendingWrites()) {
         if (state.error) throw Error(state.error);
-        return;
+        return report(confirmation);
       }
+      // Retain rejected packets for an explicit retry, without eight identical IPC calls.
+      if ([...streams.values()].some(stream => stream.unconfirmed || stream.receiptUnconfirmed)) return report(confirmation);
     }
     throw Error("仍有新输入或输出等待保存，请稍后再次保存。");
   }
@@ -355,6 +475,7 @@ export function createReadingStore(deps: {
       deps.restored(result);
       if (backups.length) state.backupWarning = `发现 ${backups.length} 份不同窗口的待保存草稿，请明确选择要恢复的副本。`;
     }
+    state.header = headerFor(state);
     deps.changed(state);
     return result;
   }
@@ -362,6 +483,7 @@ export function createReadingStore(deps: {
     get sessionId(): string { return state.session?.id || ""; },
     get session(): Row | undefined { return state.session; },
     get detail(): Row { return details; },
+    operationSessionId(operationId: string): string { return streams.get(operationId)?.sessionId || ""; },
     invalidateView() { viewGeneration += 1; },
     ensure,
     load,
@@ -387,6 +509,7 @@ export function createReadingStore(deps: {
     draft(text: string, defaults: Row = {}) {
       if (resolving) return;
       if (!state.session?.id && !creatingId && !text.trim()) {
+        draftFailed = false;
         if (draft) clearBackup(draft);
         draft = undefined;
         saved();
@@ -420,7 +543,8 @@ export function createReadingStore(deps: {
       const result = await serial(() => deps.call("reading.begin", { ...args, sessionId: session.id, attemptId: operationId, requestId: operationId }));
       acceptSession(result.session);
       baselines.set(session.id, structuredClone(result.session));
-      streams.set(operationId, { sessionId: session.id, messageId: result.assistantMessageId || result.attempt.messageId, sequence: result.attempt.sequence || 0, status: result.attempt.status || "generating", text: result.attempt.text || "", generation: result.attempt.generation || args.generation, providerBaseline: structuredClone(result.session) });
+      latestAttempt.set(session.id, operationId);
+      streams.set(operationId, { confirmed: result.attempt.sequence || 0, sessionId: session.id, messageId: result.assistantMessageId || result.attempt.messageId, sequence: result.attempt.sequence || 0, status: result.attempt.status || "generating", text: result.attempt.text || "", generation: result.attempt.generation || args.generation, providerBaseline: structuredClone(result.session) });
       details.messages = result.messages;
       details.attempts = [...(details.attempts || []), result.attempt];
       change({ saved: true, error: undefined, savedAt: new Date().toISOString() });
@@ -433,12 +557,14 @@ export function createReadingStore(deps: {
       receipts.set(operationId, { sessionId: stream.sessionId, attemptId: operationId, receipt, generation: stream.generation, contextRecord });
       change({ saved: false });
       await flushReceipt(operationId);
+      return operationConfirmation(operationId);
     },
     stream(operationId: string, text: string, extra: Row = {}) { return update(operationId, text, undefined, extra); },
     async finish(operationId: string, status: ReadingAttemptStatus, text: string, extra: Row = {}) {
       if (update(operationId, text, status, extra)) await flushStream(operationId);
       else await flushStream(operationId);
       await flushReceipt(operationId);
+      return operationConfirmation(operationId);
     },
     flush,
     async bindProvider(providerThreadId: string, historyReplayRequired = false, providerConversation?: Row) {
@@ -469,6 +595,7 @@ export function createReadingStore(deps: {
       for (const backup of localBackups(sessionId)) clearBackup(backup);
       clearInherited(sessionId);
       baselines.delete(sessionId);
+      latestAttempt.delete(sessionId);
       for (const [id, stream] of streams) if (stream.sessionId === sessionId) {
         if (stream.timer) clearTimeout(stream.timer);
         streams.delete(id);
@@ -574,6 +701,7 @@ export function createReadingStore(deps: {
       clearInherited(packet.sessionId);
       if (draft === packet) draft = undefined;
       resolutionRequest = undefined;
+      draftFailed = false;
       change({ draftConflict: undefined, draftBackups: localBackups(packet.sessionId).filter(value => value.packetId !== packet.packetId || value.version !== packet.version) });
       saved();
       if (!draft) deps.restored({ ...details, session: result.session });

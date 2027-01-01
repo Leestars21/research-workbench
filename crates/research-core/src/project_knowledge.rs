@@ -1474,7 +1474,7 @@ impl Core {
         for (index, document) in documents.iter().enumerate() {
             let mut parts = segments(index, &document.body, &terms);
             for part in &mut parts { part.score += path_score(&document.source, &terms); }
-            if mode == "auto" { parts.retain(|part| part.score > 0); }
+            if mode == "auto" || args["positiveMatchesOnly"] == true { parts.retain(|part| part.score > 0); }
             retrieved[index] = parts.len();
             groups.entry(document_group(&document.source)).or_default().extend(parts);
         }

@@ -1,0 +1,51 @@
+.local-library { container-type: inline-size; color: var(--text); background: var(--surface); }
+.local-library :is(h2, h3, p) { margin: 0; }
+.local-library h2 { font-size: var(--text-lg); }
+.local-library h3 { font-size: var(--text-title); margin-right: auto; }
+.local-library :is(small, .ll-bottom) { color: var(--muted); font-size: var(--text-sm); }
+.local-library :is([role="alert"], .ll-losses) { color: var(--warning); overflow-wrap: anywhere; }
+.local-library [role="status"] { color: var(--success); }
+.local-library .ll-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.local-library .ll-line > label:not(.ui-field) { display: flex; align-items: center; gap: 4px; }
+.local-library .ll-line .ui-field { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.local-library .ll-line .ui-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.local-library .ll-filters .search-field { flex: 1 1 16rem; min-width: min(14rem, 100%); }
+.local-library .ll-filters select { max-width: 11rem; }
+.local-library :is(input, select) { min-width: 0; max-width: 100%; }
+.local-library .ll-content { display: flex; flex: 1; min-height: 0; gap: var(--space-3); }
+.local-library .ll-results { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); container-type: inline-size; }
+.local-library .library-table { width: 100%; }
+.local-library .library-table th:first-child { width: 38px; }
+.local-library .library-table th:nth-child(3) { width: 25%; }
+.local-library .library-table th:last-child { width: 5rem; }
+.local-library .library-table-title { min-width: 0; min-height: 0; }
+.local-library .library-table-scroll > p { padding: var(--space-3); }
+.local-library .ll-bottom { flex-shrink: 0; }
+.local-library .ll-page { margin-left: auto; }
+.local-library .ll-pane { flex: 0 0 clamp(21rem, 36%, 38rem); min-width: 0; overflow: auto; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--border); padding: 0 10px 10px 16px; }
+.local-library .ll-pane > * { flex-shrink: 0; }
+.local-library .ll-pane fieldset { display: grid; gap: 10px; min-width: 0; border: 0; border-top: 1px solid var(--border); margin: 0; padding: 10px 0; }
+.local-library legend { padding: 0 8px 0 0; font-weight: 600; }
+.local-library .ll-pane .ui-field { min-width: 0; flex: 1 1 10rem; }
+.local-library .ll-pane :is(select, input:not([type="checkbox"])) { width: 100%; }
+.local-library .ll-pane button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.local-library .ll-pane button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.local-library .ll-choices { display: grid; gap: 4px; max-height: 14rem; overflow: auto; }
+.local-library .ll-pane summary { cursor: pointer; }
+.local-library .ll-pane pre { margin: 0; white-space: pre-wrap; overflow: auto; max-height: 48vh; padding: 12px; background: var(--panel); border-radius: var(--radius); font-size: var(--text-sm); }
+@container (max-width: 32rem) {
+  .local-library .library-table :is(th, td):nth-child(3) { display: none; }
+}
+@container (max-width: 54rem) {
+  .local-library .ll-content { flex-direction: column; overflow: auto; }
+  .local-library .ll-results { flex: 1 0 48%; min-height: 16rem; overflow: auto; }
+  .local-library .ll-pane { border: 0; border-top: 1px solid var(--border); padding: 8px 0; flex: 1 0 45%; min-height: 14rem; }
+}
+
+.local-library.ll-zotero { overflow: auto; overflow-wrap: anywhere; gap: 12px; padding: 16px; }
+.ll-zotero > * { flex-shrink: 0; max-width: 100%; }
+.ll-zotero .ll-line h2 { margin-right: auto; }
+.ll-zotero article { padding: 10px 0; border-block: 1px solid var(--border); }
+.ll-zotero :is(.ui-field, input:not([type=checkbox]), select) { min-width: 0; max-width: 100%; }
+.ll-zotero .ui-field { display: grid; gap: 4px; width: min(34rem, 100%); }
+.ll-zotero summary { cursor: pointer; font-weight: 600; }

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { Row } from "../../shared/api";
-import type { ReadingSaveState } from "../../app/reading-store";
+import { readingHeader, type ReadingSaveState } from "../../app/reading-store";
 import { readingAnswerExcerpt, readingHistoryMetadata, readingTurns } from "./reading-navigation";
 import "./reading.css";
 
@@ -35,8 +35,8 @@ export default function ReadingSessionBar({ state, history, messages = [], busy,
   useEffect(() => {
     bar.current?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(details => { details.open = false; });
   }, [state.session?.id]);
-  const status = state.draftConflict ? "草稿冲突待处理 · 副本已保存" : state.error ? "保存失败，内容仍在当前窗口" : !state.session?.id ? "尚未开始会话" : state.saving ? "正在保存新修改" : state.saved ? "会话与输入已保存" : "新修改待保存";
-  const statusLabel = state.draftConflict ? "会话草稿冲突" : state.error ? "会话保存失败" : !state.session?.id ? "尚未开始" : state.saving ? "正在保存会话" : state.saved ? "会话已保存" : "会话待保存";
+  const phase = state.header ?? "idle";
+  const [statusLabel, status] = readingHeader[phase];
   const turns = readingTurns(messages);
   const projectionIssue = state.projection?.status === "failed" || state.projection?.status === "conflict";
   return <div className={compact ? "reading-session-bar reading-session-compact" : "reading-session-bar"} aria-label="阅读会话" ref={bar} onKeyDown={event => {
@@ -53,7 +53,7 @@ export default function ReadingSessionBar({ state, history, messages = [], busy,
   }}>
     <div className="reading-session-heading">
       <strong title={state.session?.title}>{state.session?.title || "连续阅读会话"}</strong>
-      <span role="status" aria-label={status} title={status} data-state={state.error ? "failed" : state.saving ? "saving" : !state.session?.id ? "idle" : state.saved ? "saved" : "pending"}>{statusLabel}</span>
+      <span role="status" aria-label={status} title={status} data-state={phase}>{statusLabel}</span>
     </div>
     <div className="reading-session-actions">
       {!compact && <button disabled={!state.session?.noteId} onClick={onNote}>会话笔记</button>}
@@ -101,7 +101,7 @@ export default function ReadingSessionBar({ state, history, messages = [], busy,
           {onDelete && <button disabled={busy || !state.session?.id || state.saving || !state.saved || Boolean(state.draftConflict)} onClick={event => { const details = event.currentTarget.closest("details"); if (details) details.open = false; onDelete(state.session!.id); }}>将本地会话移入回收站</button>}
         </div>
       </details>
-      {(state.error || state.draftConflict) && <button onClick={onSave}>{state.draftConflict ? "查看草稿冲突" : "重试保存"}</button>}
+      {(state.error || state.draftConflict || phase === "failed") && <button onClick={onSave}>{state.draftConflict ? "查看草稿冲突" : "重试保存"}</button>}
       {showLatest && onLatest && <button className="jump-latest" aria-label="回到最新回答" title="定位到最新回答的开头" onClick={() => {
         bar.current?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(details => { details.open = false; });
         onLatest();

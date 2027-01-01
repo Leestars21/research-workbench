@@ -1,0 +1,78 @@
+[
+  {
+    "id": "c01",
+    "status": "included",
+    "inLibrary": false,
+    "selected": true
+  },
+  {
+    "id": "c02",
+    "status": "excluded",
+    "inLibrary": true,
+    "fact": "already-in-library",
+    "selected": false
+  },
+  {
+    "id": "c03",
+    "status": "excluded",
+    "inLibrary": true,
+    "fact": "already-in-library",
+    "selected": false
+  },
+  {
+    "id": "c04",
+    "status": "manual-review",
+    "inLibrary": false,
+    "possibleDuplicate": true,
+    "selected": false
+  },
+  {
+    "id": "c05",
+    "status": "manual-review",
+    "inLibrary": false,
+    "possibleDuplicate": true,
+    "selected": false
+  },
+  {
+    "id": "c06",
+    "status": "excluded",
+    "inLibrary": false,
+    "selected": false
+  },
+  {
+    "id": "c07",
+    "status": "excluded",
+    "fact": "previously-recommended",
+    "selected": false
+  },
+  {
+    "id": "c08",
+    "status": "excluded",
+    "fact": "already-read",
+    "selected": false
+  },
+  {
+    "id": "c09",
+    "status": "excluded",
+    "decision": "exclude",
+    "selected": false
+  },
+  {
+    "id": "c10",
+    "status": "included",
+    "decision": "ignore",
+    "selected": false
+  },
+  {
+    "id": "c11",
+    "status": "included",
+    "inLibrary": false,
+    "selected": true
+  },
+  {
+    "id": "c12",
+    "status": "manual-review",
+    "possibleDuplicate": true,
+    "selected": false
+  }
+]

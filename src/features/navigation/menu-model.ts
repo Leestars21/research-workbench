@@ -84,6 +84,8 @@ export const menuGroups: MenuGroup[] = [
       { id: "tools.tasks", label: "定时任务" },
       line,
       { id: "tools.diagnostics", label: "连接诊断" },
+      { id: "tools.mcp-access", label: "外部 MCP 访问（已关闭）" },
+      { id: "tools.mcp-revoke", label: "撤销本次 MCP 访问" },
     ],
   },
   {
@@ -160,5 +162,6 @@ export function acceleratorCommand(event: KeyLike) {
 }
 /** Commands applied by the desktop shell itself rather than by the frontend. */
 export function handledByShell(command: string) {
-  return command === "view.fullscreen" || command.startsWith("view.zoom-");
+  return command === "tools.mcp-access" || command === "tools.mcp-revoke"
+    || command === "view.fullscreen" || command.startsWith("view.zoom-");
 }

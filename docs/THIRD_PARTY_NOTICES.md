@@ -1,12 +1,12 @@
-# 第三方许可说明：独立生产发行输入候选
+# 第三方许可说明：Research Workbench
 
 中文 · [English](THIRD_PARTY_NOTICES.en.md)
 
-本候选以 I23 的 476 项 I22 源文件与 92 项已验证 dist 为基线；本轮替换源 PNG/ICO 与既有 dist 品牌 PNG，并增加批准原创 SVG，变更及字节绑定见当前候选 manifest。195 项准入资源包含 190 份许可文本、三个索引、本文与 bundle 配置；新增英文说明后，运行时映射包含文本、索引及中英文说明，共 195 项；本次另纳入根 LICENSE，当前共 196 项。构建配置留在源码树。本候选的自有代码、文档与提示词已获权利方批准按 MITNA-1.0 授权，版权署名为 2026 Leestars21，发布者为 researchworkbench；publicAdmission=false，公开及发行仍待批准。
+本项目自有代码、文档与提示词采用经权利方批准的 MITNA-1.0，版权署名为 2026 Leestars21，发布者为 researchworkbench。运行时资源映射包含根 LICENSE、190 份第三方许可文本、三个索引与中英文说明，共 196 项；构建配置留在源码树。0.6.1 安装包尚未公开发布，最终发布仍须单独批准。
 
 ## 依赖证据
 
-[Node 索引](../configs/node-dependency-licenses.json) 的 313 项路径与版本按当前 package-lock.json 核对。[Rust 索引](../configs/rust-dependency-licenses.json) 的 309 项观察身份与 Cargo.lock 中 552 项 registry 锁记录核对。Cargo.lock SHA-256 为 4290398d328ecf2fc61262fdf89a79a17f2e9b54bde519d4d2a1718808b9b5e7。索引中的旧编译日志、EXE、源向量及工具观察属于历史证据；当前候选没有新 release 构建。新构建出现额外依赖时，必须追加来源与许可核验，不能把该观察并集当作所有平台的完整发行依赖。
+[Node 索引](../configs/node-dependency-licenses.json) 的 313 项路径与版本按 package-lock.json 核对。[Rust 索引](../configs/rust-dependency-licenses.json) 的 309 项观察身份与 Cargo.lock 中 552 项 registry 锁记录核对。本构建输入的 Cargo.lock SHA-256 为 1a0cdf2be034dec4d8dfdb177092cdd3e7eec1a8228fcffb3d2a94356fd9cc72。索引中的旧编译日志、EXE、源向量及工具观察属于历史证据；具体构建绑定以对应的输入清单、实际命令、退出码和产物哈希为准。构建出现额外依赖时，必须追加来源与许可核验，不能把该观察并集当作所有平台的完整发行依赖。
 
 190 份 [许可文本](licenses/) 保留准入原始字节，五项排除的旧版本文本未选入。许可索引的上游源路径属于来源元数据，未复制 deps、target、工具链或缓存。
 
@@ -14,11 +14,11 @@
 
 [WebView2 SDK 元数据](../configs/webview2-sdk-license.json) 对应 [SDK 许可](licenses/Microsoft-WebView2-SDK-1.0.3800.47-LICENSE.txt)。SDK 封装及静态 loader 的历史证据不代表目标机器具有 Runtime。独立 NSIS 配置使用 skip，离线安装目标必须预先具备兼容 Runtime，安装行为尚未验证。
 
-[NSIS 3.13 COPYING](licenses/NSIS-3.13-COPYING.txt) 保留准入字节，工具版本、可执行文件及插件仍需在实际打包前绑定。图标采用 Lee 已批准的原创粉白星光书签方案。原始 `src-tauri/icons/research-workbench.svg` 为 859 字节，SHA-256 为 `A39055C34ABF0E7CA343870F1DFA23759C4D3FB8F1DEBAFCEED5E1876EB6ED53`，按原始字节保存。16、24、32、48、64、128、256 px 透明 PNG 及保留全部七种尺寸的 ICO 由本机 QtSvg 离线渲染；不声明与 Cloud 渲染包字节一致。源品牌 PNG/ICO 与既有 dist 品牌 PNG 已同步替换，dist 保留原引用路径且未重新构建。原创图标沿用已确认的项目公开署名 `2026 Leestars21`。
+[NSIS 3.13 COPYING](licenses/NSIS-3.13-COPYING.txt) 保留准入字节，工具版本、可执行文件及插件须与实际打包记录绑定。图标采用 Lee 已批准的原创粉白星光书签方案。原始 `src-tauri/icons/research-workbench.svg` 为 859 字节，SHA-256 为 `A39055C34ABF0E7CA343870F1DFA23759C4D3FB8F1DEBAFCEED5E1876EB6ED53`，按原始字节保存。16、24、32、48、64、128、256 px 透明 PNG 及保留全部七种尺寸的 ICO 由本机 QtSvg 离线渲染；不声明与 Cloud 渲染包字节一致。源品牌 PNG/ICO 与前端品牌 PNG 的实际字节由对应构建输入和输出清单绑定。原创图标沿用已确认的项目公开署名 `2026 Leestars21`。
 
 ## 当前发行状态
 
-CLI sidecar、GUI release EXE 和 NSIS 安装器尚未生成并绑定到本候选。已有旧 release EXE 不作当前发行物。后续以唯一候选 manifest、锁、生产协议 feature、实际命令、退出码、前后输入哈希及最终产物 SHA-256 建立绑定。本文按原目录结构映射到安装资源，保留相对链接。自有内容的许可与公开署名已确认；原创图标已按批准方案在本候选本地接入，最终发布仍需单独批准。
+CLI sidecar、GUI release EXE 和 NSIS 安装器应由对应构建记录绑定到具体输入。绑定包括源码身份、构建文档 delta、锁文件、生产协议 feature、实际命令、退出码、前后输入哈希及最终产物 SHA-256。本文按原目录结构映射到安装资源，保留相对链接。自有内容的许可与公开署名已确认；安装行为、原生流程和最终发布状态须分别验证，最终发布仍须单独批准。
 
 ## 项目许可与署名
 
@@ -32,7 +32,7 @@ JSZip 3.10.2 采用上游明确允许的 MIT 分支，保留 [完整双许可原
 
 ## MPL-2.0 对应源码获取与义务
 
-下列版本来自当前 Rust 许可索引，归档校验值与 Cargo.lock 对应条目一致。对应上游 Source Code Form 可按 crates.io 的标准归档地址取得，并核对 Cargo.lock 中的 SHA-256 checksum。下列地址本次未联网验证或下载；不能据此声称已提供某个未生成发行物的完整对应源码。
+下列版本来自 Rust 许可索引，归档校验值与 Cargo.lock 对应条目一致。对应上游 Source Code Form 可按 crates.io 的标准归档地址取得，并核对 Cargo.lock 中的 SHA-256 checksum。下列地址本次未联网验证或下载；这些链接不单独证明某个具体发行物的完整对应源码闭包。
 
 | Covered Software | 对应版本 | 上游源码归档获取地址 |
 | --- | --- | --- |
@@ -44,4 +44,4 @@ JSZip 3.10.2 采用上游明确允许的 MIT 分支，保留 [完整双许可原
 
 完整 MPL-2.0 文本保留于 [Rust 许可索引的 licenseFiles](../configs/rust-dependency-licenses.json)，并见 [selectors 的许可原文](licenses/rust-selectors-0.38.0-LICENSE.txt)。这些 covered source 及其修改继续按 MPL-2.0 授权，接收者的源代码权利不受顶层 MITNA 限制。MPL 第 3.1–3.4 节要求保留源许可与 notices；分发可执行形式时，必须及时告知合理获取实际对应 Source Code Form 的方式，收费不得超过向接收者分发的成本。若上游 covered source 经修改，必须提供该版本的实际修改源码，单列未修改的上游归档链接不足以履行义务。
 
-本候选已完成许可、署名与原创品牌资源的本地整改，没有生成可执行发行物。根 LICENSE 在 src-tauri/bundle.conf.json 中配置映射到资源 LICENSE；两份 NOTICE 的 ../LICENSE 相对链接按该资源布局可解析。实际安装资源及法律文案仍须随具体发行物验证。实际发行依赖闭包、covered-source 修改状态、归档可获取性和最终发行绑定仍须随具体产物核验。
+根 LICENSE 在 src-tauri/bundle.conf.json 中配置映射到资源 LICENSE；两份 NOTICE 的 ../LICENSE 相对链接按该资源布局可解析。实际安装资源及法律文案须随具体发行物验证。实际发行依赖闭包、covered-source 修改状态、归档可获取性和最终发行绑定须随具体产物核验。

@@ -1,6 +1,7 @@
 {
   "bundle": {
     "resources": {
+      "../runtime/render.lua": "runtime/render.lua",
       "../LICENSE": "LICENSE",
       "../configs/node-dependency-licenses.json": "configs/node-dependency-licenses.json",
       "../configs/rust-dependency-licenses.json": "configs/rust-dependency-licenses.json",

@@ -10,6 +10,7 @@
  * No React and no Tauri imports: the agent session and Core access are injected.
  */
 import type { Row } from "../shared/api.ts";
+import { agentConnectionDisplay } from "../shared/agent-connection-display.ts";
 import type { ModelRunFinishPacket, ModelRunStore } from "./model-run-store.ts";
 import { beginAgentStreamActivity, finishAgentStreamActivity, mergeAgentStreamActivity, sanitizeAgentStreamActivity } from "../features/agents/agent-stream-activity.ts";
 import { verifyPreparedContext } from "../features/agents/agent-context.ts";
@@ -648,9 +649,9 @@ export function createModelRunner(deps: {
 /** How the connected agent is described as a route. */
 export function agentRouteOption(
   state: Row,
-  connectionMode: string,
+  _connectionMode: string,
 ): ModelRouteOption {
-  const existingCli = connectionMode === "existing-cli";
+  const display = agentConnectionDisplay(state);
   const agentKind = state?.agentKind === "claude-code" || state?.adapter === "claude-cli" ? "claude-code" : "codex";
   const models: Row[] = Array.isArray(state?.models) ? state.models : [];
   const defaultDescriptor = models.find((model) => model.isDefault === true);
@@ -664,14 +665,10 @@ export function agentRouteOption(
   return {
     route: { kind: "agent", agentKind, ...(state?.adapter ? { adapter: state.adapter } : {}), ...(state?.backendInstance ? { backendInstance: state.backendInstance } : {}) },
     label: agentKind === "claude-code" ? "Claude Code" : state?.adapter === "acp" ? "ACP Agent" : "Codex",
-    detail: agentKind === "claude-code" ? "沿用 Claude Code 的登录与提供方" : existingCli ? "沿用本机 CLI 的提供方" : "ChatGPT 订阅登录",
+    detail: display.connectionType,
     ready: !reason,
     reason,
-    costNote: agentKind === "claude-code"
-      ? "费用和额度按 Claude Code 当前登录及提供方的规则处理。"
-      : existingCli
-      ? "按本机 CLI 现有提供方的规则计费。"
-      : "使用 ChatGPT 订阅内的 Codex 额度；订阅不是 API 额度，不会按 API 计费。",
+    costNote: display.costStatus,
     needsCostConfirmation: false,
     agentKind,
     adapter: state?.adapter,

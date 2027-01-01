@@ -7,7 +7,8 @@
 .reading-session-heading { display: flex; align-items: baseline; gap: 3px 8px; min-width: 0; }
 .reading-session-heading strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: var(--text-sm); }
 .reading-session-heading span { flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
-.reading-session-heading [data-state="failed"] { color: var(--danger, #b42318); font-size: var(--text-sm); }
+.reading-session-heading span[role="status"] { width: 6em; text-align: end; }
+.reading-session-heading :is([data-state="failed"], [data-state="warning"], [data-state="unconfirmed"], [data-state="conflict"]) { color: var(--danger, #b42318); }
 .reading-session-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .reading-session-actions button, .reading-session-actions summary { font-size: var(--text-sm); padding: 3px 6px; min-height: 25px; }
 .reading-history { position: static; }
@@ -31,7 +32,7 @@
 .message-heading .answer-state { font-size: var(--text-xs); color: var(--muted); }
 .message-heading button { padding: 2px 5px; min-height: 22px; font-size: var(--text-xs); margin-left: auto; }
 .answer-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 6px; padding-top: 7px; border-top: 1px solid var(--border); }
-.answer-actions button { min-height: 26px; padding: 3px 7px; font-size: var(--text-sm); }
+.answer-actions > button { min-height: 26px; padding: 3px 7px; font-size: var(--text-sm); }
 .answer-actions .answer-zotero-save { color: var(--accent); border-color: var(--accent); }
 .answer-save-result { color: var(--muted); font-size: var(--text-xs); margin: 4px 0 7px; }
 .agent-ready-row { display: flex; align-items: center; gap: 6px; min-height: 25px; min-width: 0; flex-shrink: 0; }
@@ -41,7 +42,7 @@
 .agent-heading .agent-ready-row { margin-left: auto; }
 .agent-heading .status-indicator { font-size: var(--text-sm); white-space: nowrap; }
 .splitter:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; z-index: 3; }
-.message[data-status="failed"] { border-left: 3px solid var(--danger); }
+.message[data-status="failed"]:not([data-recovered]) { border-left: 3px solid var(--danger); }
 .message[data-status="failed"] .answer-state { color: var(--danger); font-size: var(--text-sm); }
 .agent-model-caption { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); text-align: right; }
 .message[data-status="cancelled"], .message[data-status="interrupted"] { border-left: 3px solid var(--warning, #b7791f); }
@@ -81,3 +82,10 @@
 .source-sync-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 8px; font-size: var(--text-xs); }
 .reading-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 .reading-history-entry > .reading-history-delete { width: auto; min-width: 42px; align-self: stretch; justify-content: center; padding: 6px; font-size: var(--text-xs); color: var(--muted); background: transparent; }
+
+.answer-actions > .answer-toggle { white-space: nowrap; }
+.message-heading > .answer-toggle { margin-left: 0; font-size: var(--text-sm); color: var(--muted); }
+.answer-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.answer-disclosure { order: 1; flex: 0 0 100%; min-width: 0; overflow-wrap: anywhere; }
+.answer-disclosure[hidden] { display: none; }
+.answer-disclosure .acx-inline-citations > button { max-width: 100%; white-space: normal; }

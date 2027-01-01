@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Reac
 import { createPortal } from "react-dom";
 import { getWorkspaceIdentity } from "./api";
 import { feedbackKind, feedbackOrigin, feedbackOriginVisible, feedbackPosition, feedbackSourceKey, shortSuccess, type FeedbackKind, type FeedbackOrigin } from "./feedback-origin";
+import { feedbackDuration, startFeedbackClock } from "./feedback-lifetime";
 import "./action-feedback.css";
 
 const visible = new Map<string, symbol>();
@@ -10,7 +11,7 @@ const published = new Set<string>();
 let workspaceRevision = 0;
 const changed = "rwb-workspace-feedback";
 
-export type WorkspaceFeedbackOptions = { id: string; workspaceId?: string; kind?: FeedbackKind; label?: string };
+export type WorkspaceFeedbackOptions = { id: string; workspaceId?: string; kind?: FeedbackKind; persistent?: boolean; label?: string };
 type WorkspaceFeedback = WorkspaceFeedbackOptions & { key: string; message: string; kind: FeedbackKind; revision: number };
 
 /** Publish from the task owner even when its originating page has unmounted. */
@@ -23,15 +24,13 @@ export function publishWorkspaceFeedback(message: string, options: WorkspaceFeed
   published.add(signature);
   if (published.size > 256) published.delete(published.values().next().value!);
   const revision = ++workspaceRevision;
-  workspaceFeedback.set(key, { ...options, workspaceId, key, message, kind, revision });
+  workspaceFeedback.set(key, { ...options, workspaceId, key, message, kind, revision, persistent: options.persistent ?? kind === "attention" });
   window.dispatchEvent(new Event(changed));
-  if (kind === "success") window.setTimeout(() => {
-    if (workspaceFeedback.get(key)?.revision === revision) dismissWorkspaceFeedback(key);
-  }, 3500);
   return key;
 }
 
-function dismissWorkspaceFeedback(key: string) {
+function dismissWorkspaceFeedback(key: string, revision: number) {
+  if (workspaceFeedback.get(key)?.revision !== revision) return;
   if (workspaceFeedback.delete(key)) window.dispatchEvent(new Event(changed));
 }
 
@@ -64,8 +63,8 @@ function positionStack(stack: HTMLElement) {
 }
 
 /** Keep a visible operation's feedback beside its control; otherwise use the workspace stack. */
-export function ActionFeedback({ message, kind = feedbackKind(message), origin, children, onDismiss, notificationId, label }: {
-  message: string; kind?: FeedbackKind; origin?: FeedbackOrigin | null; children?: ReactNode; onDismiss?: () => void; notificationId?: string; label?: string;
+export function ActionFeedback({ message, kind = feedbackKind(message), origin, children, onDismiss, notificationId, persistent, label }: {
+  message: string; kind?: FeedbackKind; origin?: FeedbackOrigin | null; children?: ReactNode; onDismiss?: () => void; notificationId?: string; persistent?: boolean; label?: string;
 }) {
   const instance = useId();
   const bubble = useRef<HTMLDivElement>(null);
@@ -84,8 +83,7 @@ export function ActionFeedback({ message, kind = feedbackKind(message), origin, 
     visible.set(key, owner); setClaimed(true);
     const relinquish = () => { if (visible.get(key) === owner) visible.delete(key); };
     release.current = relinquish;
-    const timer = kind === "success" ? window.setTimeout(() => { relinquish(); setHidden(true); dismiss.current?.(); }, 3500) : undefined;
-    return () => { if (timer) window.clearTimeout(timer); relinquish(); };
+    return relinquish;
   }, [message, kind, source, instance, notificationId]);
   useLayoutEffect(() => {
     if (!claimed || hidden) return;
@@ -105,12 +103,17 @@ export function ActionFeedback({ message, kind = feedbackKind(message), origin, 
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "style", "class"] });
     return () => { observer.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [claimed, hidden, source, message, kind, portal]);
-  if (!message || hidden || !claimed || !portal) return null;
+  const duration = feedbackDuration(kind, persistent);
   const close = () => { release.current(); setHidden(true); dismiss.current?.(); };
+  useLayoutEffect(() => {
+    if (!claimed || hidden || !bubble.current || !duration) return;
+    return startFeedbackClock(bubble.current, duration, close);
+  }, [claimed, hidden, portal, duration, source, message, kind, notificationId]);
+  if (!message || hidden || !claimed || !portal) return null;
   return createPortal(<div ref={bubble} className={`action-feedback action-feedback-${kind} ${local ? "action-feedback-local" : "action-feedback-card"}`} style={local ? { ...position, visibility: position ? "visible" : "hidden" } : undefined} role={kind === "error" ? "alert" : "status"} aria-label={`${label || source?.label || "任务"}反馈`}>
     <span title={message}>{local && kind === "success" ? shortSuccess(message) : message}</span>
     {children}
-    {kind !== "success" && <button type="button" className="feedback-dismiss" aria-label="关闭操作反馈" onClick={close}>×</button>}
+    <button type="button" className="feedback-dismiss" aria-label="关闭操作反馈" onClick={close}>×</button>
   </div>, portal);
 }
 
@@ -118,7 +121,12 @@ export function NotificationStack() {
   const [, refresh] = useState(0);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const update = () => refresh(value => value + 1);
+    const update = () => {
+      for (const [key, item] of workspaceFeedback) {
+        if (item.workspaceId !== getWorkspaceIdentity() && feedbackDuration(item.kind, item.persistent)) workspaceFeedback.delete(key);
+      }
+      refresh(value => value + 1);
+    };
     window.addEventListener(changed, update); window.addEventListener("rwb-feedback-workspace-changed", update);
     update();
     return () => { window.removeEventListener(changed, update); window.removeEventListener("rwb-feedback-workspace-changed", update); };
@@ -133,6 +141,6 @@ export function NotificationStack() {
     return () => { observer.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [workspaceId]);
   return <div ref={container} id="rwb-notification-stack" className="workbench-notification-stack" aria-label="工作区任务通知">
-    {[...workspaceFeedback.values()].filter(item => item.workspaceId === workspaceId).map(item => <ActionFeedback key={`${item.key}:${item.revision}`} notificationId={item.key} message={item.message} kind={item.kind} origin={null} label={item.label} onDismiss={() => dismissWorkspaceFeedback(item.key)} />)}
+    {[...workspaceFeedback.values()].filter(item => item.workspaceId === workspaceId).map(item => <ActionFeedback key={`${item.key}:${item.revision}`} notificationId={item.key} message={item.message} kind={item.kind} origin={null} label={item.label} persistent={item.persistent} onDismiss={() => dismissWorkspaceFeedback(item.key, item.revision)} />)}
   </div>;
 }

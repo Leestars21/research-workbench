@@ -500,7 +500,8 @@ impl Core {
             self.journal_activity_guard(&db)?;
             let source_version:i64=db.query_row("PRAGMA data_version",[],|row|row.get(0)).map_err(|error|err("迁移源版本",error))?;
             let snapshot=backup.join("workbench.sqlite");
-            let mut snapshot_db=Connection::open(&snapshot).map_err(|error|err("迁移快照",error))?;
+            let snapshot_filename=crate::sqlite_snapshot_target::target(&snapshot).map_err(|error|err("迁移快照",error))?;
+            let mut snapshot_db=Connection::open_with_flags(&snapshot_filename,OpenFlags::SQLITE_OPEN_READ_WRITE|OpenFlags::SQLITE_OPEN_CREATE|OpenFlags::SQLITE_OPEN_URI).map_err(|error|err("迁移快照",error))?;
             { let backup=rusqlite::backup::Backup::new(&db,&mut snapshot_db).map_err(|error|err("迁移数据库快照",error))?; backup.run_to_completion(64,std::time::Duration::from_millis(5),None).map_err(|error|err("迁移数据库快照",error))?; }
             let integrity:String=snapshot_db.query_row("PRAGMA integrity_check",[],|row|row.get(0)).map_err(|error|err("迁移快照完整性",error))?;
             if integrity!="ok" { return Err("迁移数据库快照完整性检查失败。".into()); }

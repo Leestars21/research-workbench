@@ -11,8 +11,11 @@ export async function saveTextFile(
   name: string,
   text: string,
   kind: "md" | "json",
+  current: () => boolean = () => true,
 ): Promise<string> {
+  if (!current()) return "";
   const outputs = await call("directories.outputs.get");
+  if (!current()) return "";
   const directory = outputs.paths?.summaries;
   const path = await save({
     defaultPath: typeof directory === "string" && directory ? `${directory.replace(/[\\/]+$/, "")}/${name}` : name,
@@ -20,7 +23,7 @@ export async function saveTextFile(
       { name: kind === "md" ? "Markdown" : "JSON", extensions: [kind] },
     ],
   });
-  if (!path) return "";
+  if (!path || !current()) return "";
   await invoke("export_file", {
     path,
     content: Array.from(new TextEncoder().encode(text)),
